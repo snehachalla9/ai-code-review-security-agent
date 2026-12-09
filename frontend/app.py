@@ -428,7 +428,26 @@ def analyze_code(code, filename):
             return
 
         result = response.json()
+
+        # Keep the submitted filename consistent throughout the report.
         result["filename"] = filename
+
+        code_review = result.get("code_review")
+
+        if isinstance(code_review, dict):
+            code_review["filename"] = filename
+
+            pr_summary = code_review.get("pr_summary")
+
+            if isinstance(pr_summary, dict):
+                pr_summary["filename"] = filename
+
+                executive_overview = pr_summary.get(
+                    "executive_overview"
+                )
+
+                if isinstance(executive_overview, dict):
+                    executive_overview["filename"] = filename
 
         st.session_state.review_result = result
         st.session_state.review_time = datetime.now().strftime(
@@ -652,12 +671,50 @@ if result:
 
         counts = calculate_severity(all_findings)
 
+        # Project-defined code health indicator (0-100).
+        # This is a prioritization aid, not a standardized security score.
+        health_score = max(
+            0,
+            100
+            - (counts["High"] * 15)
+            - (counts["Medium"] * 7)
+            - (counts["Low"] * 3)
+        )
+
         # Calculate category totals from the separate backend result lists.
         security_count = len(security_findings)
         quality_count = len(code_findings)
         total_count = len(all_findings)
 
         st.success("Review completed successfully.")
+
+        # ----------------------------------------------
+        # CODE HEALTH SCORE
+        # ----------------------------------------------
+
+        st.markdown("### Overall Code Health")
+
+        health_col1, health_col2 = st.columns([1, 3])
+
+        with health_col1:
+            metric_card(
+                "CODE HEALTH SCORE",
+                f"{health_score}/100",
+                "Project-defined severity-weighted indicator",
+                "#52d6a0" if health_score >= 85
+                else "#f2bd5b" if health_score >= 60
+                else "#ff6878"
+            )
+
+        with health_col2:
+            st.progress(health_score / 100)
+
+            if health_score >= 85:
+                st.success("Good code health")
+            elif health_score >= 60:
+                st.warning("Code needs improvement")
+            else:
+                st.error("Critical improvements required")
 
         # ----------------------------------------------
         # CATEGORY METRICS
@@ -803,6 +860,47 @@ if result:
                     st.markdown("**Severity summary**")
                     st.json(pr_summary["severity_summary"])
 
+                # Prioritized PR fix list from PRSummaryAgent
+                st.markdown("---")
+                st.markdown("### Prioritized fix list")
+
+                prioritized_fixes = pr_summary.get(
+                    "prioritized_fix_list",
+                    []
+                )
+
+                if prioritized_fixes:
+                    for fix in prioritized_fixes:
+                        if not isinstance(fix, dict):
+                            continue
+
+                        priority = fix.get("priority", "-")
+                        severity = str(
+                            fix.get("severity", "Low")
+                        ).upper()
+                        issue_type = fix.get("type", "Finding")
+                        line = fix.get("line", "Not specified")
+                        action = fix.get(
+                            "action",
+                            "Review this finding and apply an appropriate fix."
+                        )
+
+                        with st.expander(
+                            f"#{priority} · {severity} · {issue_type}"
+                        ):
+                            st.caption(f"Line: {line}")
+                            st.write(action)
+
+                            if fix.get("message"):
+                                st.markdown("**Finding details**")
+                                st.write(fix["message"])
+                else:
+                    st.info(
+                        "No prioritized fix list is available. "
+                        "Ensure the backend PR Summary Agent returns "
+                        "'prioritized_fix_list'."
+                    )
+
             st.markdown("---")
 
             st.markdown("### Remediation recommendations")
@@ -817,15 +915,30 @@ if result:
                     if not isinstance(item, dict):
                         continue
 
-                    with st.expander(
-                        f"{index}. {item.get('vulnerability', 'Finding')}"
-                    ):
+                    finding_name = (
+                        item.get("vulnerability")
+                        or item.get("type")
+                        or item.get("finding_type")
+                        or "Finding"
+                    )
+
+                    with st.expander(f"{index}. {finding_name}"):
+                        st.markdown("**Recommendation**")
                         st.write(
                             item.get(
                                 "recommendation",
                                 "No recommendation available."
                             )
                         )
+
+                        if item.get("explanation"):
+                            st.markdown("**Why this matters**")
+                            st.write(item["explanation"])
+
+                        if item.get("fix_status"):
+                            st.caption(
+                                f"Remediation status: {item['fix_status']}"
+                            )
 
                         if item.get("corrected_code"):
                             st.markdown("**Suggested code**")
@@ -840,8 +953,19 @@ if result:
 
             st.markdown("### Export report")
 
+            # Create a separate report for downloading.
+            export_result = result.copy()
+
+            # Include the dashboard health score.
+            export_result["code_health_score"] = health_score
+
+            export_result["health_score_description"] = (
+                "Project-defined severity-weighted indicator, "
+                "not a standardized security score."
+            )
+
             report = json.dumps(
-                result,
+                export_result,
                 indent=4,
                 ensure_ascii=False
             )
@@ -859,6 +983,125 @@ if result:
                     st.session_state.source_code,
                     language="python"
                 )
+
+# ==========================================================
+# CONVERSATIONAL CODE ASSISTANT - MILESTONE 3
+# ==========================================================
+
+if "assistant_messages" not in st.session_state:
+    st.session_state.assistant_messages = []
+
+st.markdown("---")
+
+st.markdown(
+    '<div class="page-title">Conversational Code Assistant</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    "Ask questions about vulnerabilities, secure coding practices, "
+    "and remediation. Answers are generated using the security knowledge base."
+)
+
+# Clear chat control
+clear_col, info_col = st.columns([1, 4])
+
+with clear_col:
+    if st.button("Clear Chat", use_container_width=True):
+        st.session_state.assistant_messages = []
+        st.rerun()
+
+with info_col:
+    st.caption("Powered by RAG · ChromaDB · Sentence Transformers · Groq")
+
+# Display previous conversation
+for message in st.session_state.assistant_messages:
+
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+# Suggested questions
+with st.expander("Try these security questions"):
+    st.markdown("""
+    - How can I prevent SQL injection?
+    - Why is using eval() dangerous?
+    - How can I securely store passwords?
+    - What is command injection?
+    - Explain secure file handling in Python.
+    """)
+
+# Chat input
+user_question = st.chat_input(
+    "Ask your secure coding question..."
+)
+
+if user_question:
+
+    # Display and store user message
+    st.session_state.assistant_messages.append({
+        "role": "user",
+        "content": user_question
+    })
+
+    with st.chat_message("user"):
+        st.markdown(user_question)
+
+    # Call existing FastAPI RAG endpoint
+    with st.chat_message("assistant"):
+
+        with st.spinner("Searching security knowledge base..."):
+
+            try:
+                response = requests.post(
+                    f"{API_URL}/api/assistant/ask",
+                    json={"question": user_question},
+                    timeout=120
+                )
+
+                response.raise_for_status()
+
+                result = response.json()
+
+                if result.get("status") == "success":
+
+                    answer = result.get(
+                        "answer",
+                        "The assistant returned an empty response."
+                    )
+
+                else:
+                    answer = (
+                        "Unable to generate an answer: "
+                        + str(result.get("message", "Unknown error"))
+                    )
+
+            except requests.Timeout:
+                answer = (
+                    "The request timed out. Please try again."
+                )
+
+            except requests.ConnectionError:
+                answer = (
+                    "Cannot connect to the backend. "
+                    "Please ensure FastAPI is running."
+                )
+
+            except requests.RequestException as error:
+                answer = f"Request failed: {error}"
+
+            except ValueError:
+                answer = (
+                    "The backend returned an invalid response."
+                )
+
+        st.markdown(answer)
+
+    # Store assistant response
+    st.session_state.assistant_messages.append({
+        "role": "assistant",
+        "content": answer
+    })
+
 
 
 # ==========================================================
