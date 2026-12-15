@@ -6,4 +6,4 @@ pytest
 sentence-transformers
 chromadb
 groq
-python-dotenv
+python-dotenvreportlab==5.1.0

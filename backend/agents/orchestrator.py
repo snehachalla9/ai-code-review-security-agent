@@ -10,48 +10,95 @@ from backend.agents.pr_summary_agent import PRSummaryAgent
 
 
 class CodeReviewOrchestrator:
+    """
+    Coordinates the complete code review workflow.
+
+    Supports Python and Java through unified analysis agents.
+    """
 
     def __init__(self):
+
         self.code_agent = CodeAnalysisAgent()
         self.security_agent = SecurityVulnerabilityAgent()
         self.remediation_agent = RemediationAgent()
         self.pr_summary_agent = PRSummaryAgent()
 
-    def review_code(self, code: str, filename: str = "submitted.py"):
+    # ==========================================================
+    # MAIN CODE REVIEW WORKFLOW
+    # ==========================================================
 
-        # Step 1: Run Code Analysis and Security Agents in parallel
+    def review_code(
+        self,
+        code: str,
+        filename: str = "submitted.py",
+        language: str = "python"
+    ):
+
+        language = language.lower().strip()
+
+        if language == "py":
+            language = "python"
+
+        if language not in ("python", "java"):
+            raise ValueError(
+                f"Unsupported language: {language}. "
+                "Supported languages: Python and Java."
+            )
+
+        # ------------------------------------------------------
+        # STEP 1: RUN BOTH ANALYSIS AGENTS IN PARALLEL
+        # ------------------------------------------------------
+
         with ThreadPoolExecutor(max_workers=2) as executor:
 
             code_future = executor.submit(
                 self.code_agent.analyze,
                 code,
-                filename
+                filename,
+                language
             )
 
             security_future = executor.submit(
                 self.security_agent.analyze,
                 code,
-                filename
+                filename,
+                language
             )
 
             code_findings = code_future.result()
             security_findings = security_future.result()
 
-        # Step 2: Combine findings from both agents
+        # ------------------------------------------------------
+        # STEP 2: COMBINE ALL FINDINGS
+        # ------------------------------------------------------
+
         all_findings = code_findings + security_findings
 
-        # Step 3: Generate remediation recommendations
-        remediation_results = self.remediation_agent.generate_remediation(
-            all_findings
+        # ------------------------------------------------------
+        # STEP 3: GENERATE REMEDIATION RECOMMENDATIONS
+        # ------------------------------------------------------
+
+        remediation_results = (
+            self.remediation_agent.generate_remediation(
+                all_findings,
+                language=language
+            )
         )
 
-        # Step 4: Generate PR summary
+        # ------------------------------------------------------
+        # STEP 4: GENERATE PR SUMMARY
+        # ------------------------------------------------------
+
         pr_summary = self.pr_summary_agent.generate_summary(
             filename,
-            all_findings
+            all_findings,
+            language=language
         )
 
-        # Step 5: Calculate severity counts
+        # ------------------------------------------------------
+        # STEP 5: CALCULATE SEVERITY COUNTS
+        # ------------------------------------------------------
+
         severity_counts = {
             "High": 0,
             "Medium": 0,
@@ -59,14 +106,19 @@ class CodeReviewOrchestrator:
         }
 
         for finding in all_findings:
+
             severity = finding.get("severity", "Low")
 
             if severity in severity_counts:
                 severity_counts[severity] += 1
 
-        # Step 6: Return complete code review report
+        # ------------------------------------------------------
+        # STEP 6: RETURN COMPLETE REVIEW REPORT
+        # ------------------------------------------------------
+
         return {
             "filename": filename,
+            "language": language,
             "status": "completed",
             "total_findings": len(all_findings),
             "severity_summary": severity_counts,
@@ -78,9 +130,15 @@ class CodeReviewOrchestrator:
         }
 
 
+# ==============================================================
+# BASIC TESTING
+# ==============================================================
+
 if __name__ == "__main__":
 
-    sample_code = '''
+    orchestrator = CodeReviewOrchestrator()
+
+    python_sample = """
 import sqlite3
 
 password = "admin123"
@@ -90,41 +148,98 @@ def get_user(user_input):
     connection = sqlite3.connect("users.db")
     connection.execute(query)
     eval(user_input)
-'''
+    return query
+"""
 
-    orchestrator = CodeReviewOrchestrator()
+    java_sample = """
+import java.sql.*;
+import java.security.MessageDigest;
 
-    result = orchestrator.review_code(
-        sample_code,
-        "sample.py"
+public class Main {
+
+    private String password = "admin123";
+
+    public void getUser(String userInput) throws Exception {
+
+        String query =
+            "SELECT * FROM users WHERE name = '" + userInput + "'";
+
+        Statement statement = connection.createStatement();
+        statement.executeQuery(query);
+
+        MessageDigest digest = MessageDigest.getInstance("MD5");
+    }
+}
+"""
+
+    # ----------------------------------------------------------
+    # PYTHON REVIEW
+    # ----------------------------------------------------------
+
+    print("\n========== PYTHON CODE REVIEW ==========")
+
+    python_result = orchestrator.review_code(
+        python_sample,
+        "sample.py",
+        "python"
     )
 
-    print("\n========== CODE REVIEW REPORT ==========")
-    print("Filename:", result["filename"])
-    print("Status:", result["status"])
-    print("Total Findings:", result["total_findings"])
+    print("Language:", python_result["language"])
+    print("Filename:", python_result["filename"])
+    print("Total Findings:", python_result["total_findings"])
+    print("Severity:", python_result["severity_summary"])
 
-    print("\n========== SEVERITY SUMMARY ==========")
-    print(result["severity_summary"])
+    print("\nPython Findings:")
 
-    print("\n========== ALL FINDINGS ==========")
+    for finding in python_result["all_findings"]:
+        print(
+            finding["severity"],
+            "|",
+            finding["type"],
+            "| Line:",
+            finding["line"]
+        )
 
-    for finding in result["all_findings"]:
-        print("\n-----------------------------")
-        print("Agent:", finding.get("agent", "Not specified"))
-        print("Type:", finding.get("type", "Unknown"))
-        print("Severity:", finding.get("severity", "Unknown"))
-        print("Line:", finding.get("line", "Unknown"))
-        print("Message:", finding.get("message", ""))
-        print("Recommendation:", finding.get("recommendation", ""))
+    # ----------------------------------------------------------
+    # JAVA REVIEW
+    # ----------------------------------------------------------
 
-    print("\n========== REMEDIATION RESULTS ==========")
+    print("\n========== JAVA CODE REVIEW ==========")
 
-    for item in result["remediation_results"]:
-        print("\nIssue:", item.get("vulnerability", "Unknown"))
-        print("Fix:", item.get("recommendation", ""))
+    java_result = orchestrator.review_code(
+        java_sample,
+        "Main.java",
+        "java"
+    )
 
-    print("\n========== PR SUMMARY ==========")
-    print("Status:", result["pr_summary"]["overall_status"])
-    print("Summary:", result["pr_summary"]["summary"])
-    print("Severity:", result["pr_summary"]["severity_summary"])
+    print("Language:", java_result["language"])
+    print("Filename:", java_result["filename"])
+    print("Total Findings:", java_result["total_findings"])
+    print("Severity:", java_result["severity_summary"])
+
+    print("\nJava Findings:")
+
+    for finding in java_result["all_findings"]:
+        print(
+            finding["severity"],
+            "|",
+            finding["type"],
+            "| Line:",
+            finding["line"]
+        )
+
+    # ----------------------------------------------------------
+    # PR SUMMARY
+    # ----------------------------------------------------------
+
+    print("\n========== JAVA PR SUMMARY ==========")
+
+    print(
+        "Status:",
+        java_result["pr_summary"]["overall_status"]
+    )
+
+    print(
+        "Summary:",
+        java_result["pr_summary"]["summary"]
+    )

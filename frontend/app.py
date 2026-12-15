@@ -1,16 +1,22 @@
 
-import json
 import html
+import json
 from datetime import datetime
+from pathlib import Path
 
+import pandas as pd
 import requests
 import streamlit as st
-from streamlit_ace import st_ace
+
+try:
+    from streamlit_ace import st_ace
+except ImportError:
+    st_ace = None
 
 
-# ==========================================================
+# ============================================================
 # CONFIGURATION
-# ==========================================================
+# ============================================================
 
 API_URL = "http://127.0.0.1:8000"
 MAX_FILE_SIZE = 1024 * 1024
@@ -19,1099 +25,2171 @@ st.set_page_config(
     page_title="SecureCode AI",
     page_icon="🛡️",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="expanded",
 )
 
 
-# ==========================================================
+# ============================================================
 # SESSION STATE
-# ==========================================================
+# ============================================================
 
-defaults = {
-    "source_code": "",
+DEFAULTS = {
+    "source_code": (
+        "import sqlite3\n\n"
+        "def get_user(username):\n"
+        "    connection = sqlite3.connect('users.db')\n"
+        "    cursor = connection.cursor()\n"
+        "    query = \"SELECT * FROM users WHERE username = '\" + username + \"'\"\n"
+        "    cursor.execute(query)\n"
+        "    return cursor.fetchall()\n"
+    ),
     "filename": "main.py",
+    "language": "python",
     "review_result": None,
+    "pdf_report_bytes": None,
+    "pdf_report_filename": "securecode_review_report.pdf",
     "review_time": None,
+    "assistant_messages": [],
     "editor_reset": 0,
     "last_uploaded_file": None,
 }
 
-for key, value in defaults.items():
+for key, value in DEFAULTS.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
 
-# ==========================================================
-# PROFESSIONAL DARK THEME
-# ==========================================================
+# ============================================================
+# STYLING
+# ============================================================
 
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap');
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
-:root {
-    --bg: #080d17;
-    --surface: #101827;
-    --surface2: #151f30;
-    --border: #273449;
-    --text: #e8edf5;
-    --muted: #8998ad;
-    --blue: #5797ff;
-    --red: #ff6878;
-    --yellow: #f2bd5b;
-    --green: #52d6a0;
-}
+    :root {
+        --bg: #0b1020;
+        --panel: #111b2b;
+        --panel2: #172338;
+        --border: #29384e;
+        --text: #e8eef8;
+        --muted: #9aabc1;
+        --blue: #60a5fa;
+    }
 
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
+    html, body, [data-testid="stAppViewContainer"] {
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, sans-serif;
+    }
 
-.stApp {
-    background: var(--bg);
-    color: var(--text);
-}
+    [data-testid="stHeader"] {
+        background: rgba(11,16,32,.96);
+    }
 
-header[data-testid="stHeader"] {
-    background: var(--bg);
-}
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 2.2rem;
+        padding-bottom: 3rem;
+        max-width: 1600px;
+    }
 
-#MainMenu, footer {
-    visibility: hidden;
-}
+    [data-testid="stSidebar"] {
+        background: #0e1727;
+        border-right: 1px solid var(--border);
+    }
 
-.block-container {
-    max-width: 1450px;
-    padding-top: 1.2rem;
-    padding-bottom: 3rem;
-}
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+        color: var(--text);
+    }
 
-.topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 15px 20px;
-    margin-bottom: 30px;
-}
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 8px 0 18px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 18px;
+    }
 
-.logo {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.7px;
-    color: white;
-}
+    .brand-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #18365d;
+        font-size: 22px;
+    }
 
-.logo span {
-    color: var(--blue);
-}
+    .brand-name {
+        font-size: 17px;
+        font-weight: 700;
+        color: #f1f5f9;
+    }
 
-.logo-caption {
-    font-size: 9px;
-    letter-spacing: 2px;
-    color: var(--muted);
-    margin-top: 4px;
-}
+    .brand-sub {
+        font-size: 10px;
+        color: var(--muted);
+        letter-spacing: 1.2px;
+    }
 
-.product-tag {
-    color: #8eb9ff;
-    background: #142b4a;
-    border: 1px solid #244a78;
-    padding: 7px 13px;
-    border-radius: 7px;
-    font-size: 11px;
-    font-weight: 700;
-}
+    .section-label {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1.3px;
+        color: #8193ad;
+        margin: 18px 0 9px;
+    }
 
-.page-title {
-    font-size: 25px;
-    font-weight: 800;
-    letter-spacing: -0.7px;
-    color: white;
-}
+    .workspace-title {
+        font-size: 25px;
+        font-weight: 700;
+        color: #f1f5f9;
+        line-height: 1.3;
+    }
 
-.page-description {
-    color: var(--muted);
-    font-size: 13px;
-    margin-top: 5px;
-    margin-bottom: 25px;
-}
+    .workspace-subtitle {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 5px;
+    }
 
-.section-heading {
-    color: #e8edf5;
-    font-size: 14px;
-    font-weight: 700;
-    margin-bottom: 10px;
-}
+    .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 12px;
+    }
 
-.section-caption {
-    color: var(--muted);
-    font-size: 11px;
-    margin-bottom: 13px;
-}
+    .metric {
+        background: #131f31;
+        border: 1px solid var(--border);
+        padding: 15px;
+        border-radius: 10px;
+        min-height: 104px;
+    }
 
-.panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 17px;
-}
+    .metric-label {
+        color: var(--muted);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .8px;
+    }
 
-.metric {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-    min-height: 105px;
-}
+    .metric-value {
+        font-size: 24px;
+        font-weight: 700;
+        margin-top: 9px;
+        color: #f1f5f9;
+        overflow-wrap: anywhere;
+    }
 
-.metric-label {
-    color: var(--muted);
-    font-size: 10px;
-    letter-spacing: 1px;
-    font-weight: 700;
-}
+    .finding {
+        border: 1px solid var(--border);
+        background: #111b2b;
+        border-radius: 9px;
+        padding: 13px;
+        margin: 9px 0;
+    }
 
-.metric-number {
-    color: white;
-    font-size: 29px;
-    font-weight: 800;
-    margin-top: 8px;
-}
+    .finding-title {
+        color: #e5edf8;
+        font-size: 13px;
+        font-weight: 650;
+    }
 
-.metric-caption {
-    color: var(--muted);
-    font-size: 10px;
-    margin-top: 3px;
-}
+    .finding-detail {
+        color: #a7b6ca;
+        font-size: 12px;
+        margin-top: 7px;
+        line-height: 1.65;
+    }
 
-.finding {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 15px;
-    margin-bottom: 9px;
-}
+    .severity-high {
+        color: #fda4af;
+        background: #431d2a;
+        padding: 4px 8px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
 
-.finding-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: white;
-}
+    .severity-medium {
+        color: #fcd34d;
+        background: #42331b;
+        padding: 4px 8px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
 
-.finding-meta {
-    color: var(--muted);
-    font-size: 11px;
-    margin-top: 7px;
-}
+    .severity-low {
+        color: #86efac;
+        background: #173a2d;
+        padding: 4px 8px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
 
-.finding-message {
-    color: #c2ccda;
-    font-size: 12px;
-    margin-top: 10px;
-    line-height: 1.6;
-}
+    .recommendation {
+        background: #14243a;
+        border: 1px solid #294568;
+        border-left: 3px solid #60a5fa;
+        border-radius: 9px;
+        padding: 14px;
+        margin: 10px 0;
+    }
 
-.muted {
-    color: var(--muted);
-    font-size: 12px;
-}
+    .recommendation-title {
+        color: #bfdbfe;
+        font-size: 13px;
+        font-weight: 700;
+    }
 
-hr {
-    border-color: var(--border);
-}
+    .recommendation-text {
+        color: #c1ccda;
+        font-size: 12px;
+        line-height: 1.65;
+        margin-top: 7px;
+    }
 
-.stButton > button {
-    min-height: 43px;
-    border-radius: 8px;
-    font-weight: 700;
-}
+    .status {
+        display: inline-block;
+        padding: 5px 10px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 700;
+    }
 
-.stDownloadButton > button {
-    min-height: 40px;
-    border-radius: 8px;
-}
+    .status-online {
+        color: #6ee7b7;
+        background: #10352e;
+    }
 
-div[data-testid="stTabs"] button {
-    font-size: 12px;
-    font-weight: 600;
-}
+    .status-offline {
+        color: #fda4af;
+        background: #401d2a;
+    }
 
-div[data-testid="stTabs"] button[aria-selected="true"] {
-    color: #75aaff;
-    border-bottom-color: #5797ff;
-}
+    .muted {
+        color: var(--muted);
+        font-size: 12px;
+    }
 
-div[data-testid="stExpander"] {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-}
+    .footer {
+        color: #718198;
+        font-size: 10px;
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+        margin-top: 24px;
+    }
 
-div[data-testid="stFileUploader"] {
-    background: var(--surface);
-    border: 1px dashed #40516b;
-    border-radius: 9px;
-    padding: 10px;
-}
+    div.stButton > button,
+    div.stDownloadButton > button {
+        border-radius: 7px;
+        font-weight: 600;
+        font-size: 12px;
+        min-height: 38px;
+    }
 
-div[data-testid="stFileUploader"] section {
-    background: transparent;
-}
+    div.stButton > button[kind="primary"] {
+        background: #2563eb;
+        border: 1px solid #3b82f6;
+        color: white;
+    }
 
-div[data-testid="stTextInput"] input {
-    background: #111a29;
-    color: white;
-    border-color: var(--border);
-}
+    div[data-testid="stChatMessage"] {
+        background: #121d2d;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+    }
 
-.footer {
-    text-align: center;
-    color: #64748b;
-    font-size: 10px;
-    padding: 30px 0 10px;
-}
-</style>
-""", unsafe_allow_html=True)
+    textarea, input {
+        font-family: 'JetBrains Mono', monospace !important;
+    }
+
+    [data-testid="stFileUploader"] {
+        background: #111b2b;
+        border: 1px dashed #34445d;
+        border-radius: 8px;
+        padding: 8px;
+    }
+
+    [data-testid="stTabs"] button {
+        font-weight: 600;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
-# ==========================================================
-# HELPER FUNCTIONS
-# ==========================================================
+# ============================================================
+# GENERAL HELPERS
+# ============================================================
+
+def safe_text(value, default=""):
+    if value is None:
+        return default
+    return str(value)
+
+
+def get_review_data(result):
+    if not isinstance(result, dict):
+        return {}
+
+    review = result.get("code_review")
+
+    return review if isinstance(review, dict) else result
+
+
+def get_list(data, *keys):
+    if not isinstance(data, dict):
+        return []
+
+    for key in keys:
+        value = data.get(key)
+
+        if isinstance(value, list):
+            return value
+
+    return []
+
 
 def severity_of(finding):
-    return str(finding.get("severity", "Low")).capitalize()
+    return safe_text(
+        finding.get("severity", "LOW")
+    ).upper()
 
 
 def finding_title(finding):
-    return (
+    return safe_text(
         finding.get("type")
         or finding.get("vulnerability")
-        or "Code Finding"
+        or finding.get("title")
+        or finding.get("name"),
+        "Code issue",
     )
 
 
 def finding_line(finding):
-    return finding.get("line", "Not specified")
+    return finding.get(
+        "line",
+        finding.get("line_number", "?")
+    )
 
 
 def finding_message(finding):
-    return finding.get(
-        "message",
-        "No additional description was provided."
+    return safe_text(
+        finding.get("message")
+        or finding.get("description")
+        or finding.get("details")
+        or finding.get("original_message"),
+        "No additional details provided.",
     )
 
 
 def finding_recommendation(finding):
-    return finding.get(
-        "recommendation",
-        "Review this issue and apply an appropriate correction."
+    return safe_text(
+        finding.get("recommendation")
+        or finding.get("suggestion")
+        or finding.get("fix")
+        or finding.get("action"),
+        "Review this issue and apply a secure coding practice.",
     )
 
 
-def calculate_severity(findings):
-    result = {
-        "High": 0,
-        "Medium": 0,
-        "Low": 0
+def get_findings(result):
+    review = get_review_data(result)
+
+    all_findings = get_list(review, "all_findings")
+
+    security = get_list(
+        review,
+        "security_findings",
+        "security_vulnerabilities",
+    )
+
+    quality = get_list(
+        review,
+        "code_analysis_findings",
+        "code_quality_findings",
+        "quality_findings",
+    )
+
+    combined = []
+
+    for finding in security + quality + all_findings:
+        if finding not in combined:
+            combined.append(finding)
+
+    return combined
+
+
+def classify_findings(result):
+    review = get_review_data(result)
+
+    security = get_list(
+        review,
+        "security_findings",
+        "security_vulnerabilities",
+    )
+
+    quality = get_list(
+        review,
+        "code_analysis_findings",
+        "code_quality_findings",
+        "quality_findings",
+    )
+
+    if security or quality:
+        return security, quality
+
+    security = []
+    quality = []
+
+    security_keywords = (
+        "sql injection",
+        "hardcoded secret",
+        "hardcoded password",
+        "xss",
+        "cross-site scripting",
+        "command injection",
+        "path traversal",
+        "insecure deserialization",
+        "authentication",
+        "authorization",
+        "weak cryptography",
+        "weak cryptographic hash",
+    )
+
+    for finding in get_findings(result):
+
+        title = finding_title(finding).lower()
+
+        category = safe_text(
+            finding.get("category")
+            or finding.get("agent")
+            or finding.get("source")
+        ).lower()
+
+        if (
+            "security" in category
+            or "vulnerability" in category
+            or any(word in title for word in security_keywords)
+        ):
+            security.append(finding)
+        else:
+            quality.append(finding)
+
+    return security, quality
+
+
+def count_severities(findings):
+    counts = {
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
     }
 
     for finding in findings:
+
         severity = severity_of(finding)
 
-        if severity in result:
-            result[severity] += 1
+        if severity in counts:
+            counts[severity] += 1
 
-    return result
+    return counts
 
 
-def metric_card(label, number, caption, color=None):
-    number_color = color or "#ffffff"
+def find_score(result, all_findings):
+    review = get_review_data(result)
 
-    st.markdown(
-        f"""
-        <div class="metric">
-            <div class="metric-label">{html.escape(str(label))}</div>
-            <div class="metric-number" style="color:{number_color}">
-                {html.escape(str(number))}
-            </div>
-            <div class="metric-caption">{html.escape(str(caption))}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
+    for container in (
+        review,
+        result if isinstance(result, dict) else {},
+    ):
+
+        for key in (
+            "code_health_score",
+            "health_score",
+            "overall_score",
+            "quality_score",
+            "score",
+        ):
+
+            value = container.get(key)
+
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                return max(0, min(100, float(value))), "backend"
+
+    counts = count_severities(all_findings)
+
+    derived = max(
+        0,
+        100
+        - counts["HIGH"] * 15
+        - counts["MEDIUM"] * 7
+        - counts["LOW"] * 3,
+    )
+
+    return float(derived), "calculated"
+
+
+def get_decision(result):
+    review = get_review_data(result)
+
+    summary = review.get("pr_summary", {})
+
+    if isinstance(summary, dict):
+
+        decision = (
+            summary.get("overall_status")
+            or summary.get("decision")
+            or summary.get("status")
+            or summary.get("review_status")
+        )
+
+        if decision:
+            return safe_text(decision)
+
+    return safe_text(
+        review.get("decision")
+        or review.get("pr_status")
+        or review.get("status"),
+        "Review completed",
     )
 
 
-def render_findings(findings):
-    if not findings:
-        st.success("No findings were reported in this category.")
-        return
+def get_pr_summary(result):
+    review = get_review_data(result)
 
-    for finding in findings:
-        if not isinstance(finding, dict):
-            continue
+    value = (
+        review.get("pr_summary")
+        or review.get("pull_request_summary")
+        or review.get("summary")
+    )
 
-        title = html.escape(str(finding_title(finding)))
-        message = html.escape(str(finding_message(finding)))
-        line = html.escape(str(finding_line(finding)))
-        severity = severity_of(finding)
+    return value if isinstance(value, (dict, str)) else {}
 
-        if severity == "High":
-            color = "#ff6878"
-        elif severity == "Medium":
-            color = "#f2bd5b"
-        else:
-            color = "#52d6a0"
 
-        st.markdown(
-            f"""
-            <div class="finding">
-                <div style="display:flex;justify-content:space-between;gap:12px;">
-                    <div class="finding-title">{title}</div>
-                    <div style="color:{color};font-size:10px;font-weight:800;">
-                        {html.escape(severity.upper())}
-                    </div>
-                </div>
-                <div class="finding-meta">Line {line}</div>
-                <div class="finding-message">{message}</div>
-            </div>
-            """,
-            unsafe_allow_html=True
+def backend_status():
+    try:
+
+        response = requests.get(
+            f"{API_URL}/health",
+            timeout=3,
         )
 
-        with st.expander("View details and recommendation"):
-            st.markdown("**Recommendation**")
-            st.write(finding_recommendation(finding))
+        return response.status_code == 200
 
-            if finding.get("corrected_code"):
-                st.markdown("**Suggested code**")
-                st.code(
-                    finding["corrected_code"],
-                    language="python"
-                )
-
-            with st.expander("Technical details"):
-                st.json(finding)
+    except requests.RequestException:
+        return False
 
 
-def analyze_code(code, filename):
+def reset_review():
+    st.session_state.review_result = None
+    st.session_state.review_time = None
+    st.session_state.pdf_report_bytes = None
+    st.session_state.pdf_report_filename = "securecode_review_report.pdf"
+    st.session_state.assistant_messages = []
+
+
+def set_language(language):
+    language = language.lower()
+
+    if language not in ("python", "java"):
+        return
+
+    if language == st.session_state.language:
+        return
+
+    st.session_state.language = language
+
+    st.session_state.filename = (
+        "main.py"
+        if language == "python"
+        else "Main.java"
+    )
+
+    st.session_state.source_code = ""
+    st.session_state.last_uploaded_file = None
+
+    reset_review()
+
+    st.session_state.editor_reset += 1
+
+
+# ============================================================
+# BACKEND REVIEW REQUEST
+# ============================================================
+
+def analyze_code():
+
+    code = st.session_state.source_code
+    language = st.session_state.language
+    filename = st.session_state.filename
+
     if not code.strip():
-        st.warning("Enter Python code or upload a file first.")
+        st.error("Please enter source code before starting the review.")
         return
 
     if len(code.encode("utf-8")) > MAX_FILE_SIZE:
-        st.error("The source code exceeds the 1 MB file limit.")
+        st.error("The source file exceeds the 1 MB limit.")
         return
 
     try:
-        with st.spinner("Analyzing your source code..."):
+
+        with st.spinner(
+            f"Analyzing your {language.upper()} code..."
+        ):
+
             response = requests.post(
                 f"{API_URL}/api/submit-code",
                 json={
                     "code": code,
-                    "language": "python"
+                    "language": language,
+                    "filename": filename,
                 },
-                timeout=180
+                timeout=180,
             )
 
-        if response.status_code != 200:
-            try:
-                message = response.json().get(
-                    "detail",
-                    response.text
-                )
-            except ValueError:
-                message = response.text
+        if response.status_code == 200:
 
-            st.error(f"Analysis failed: {message}")
-            return
+            payload = response.json()
 
-        result = response.json()
+            if payload.get("status") != "success":
 
-        # Keep the submitted filename consistent throughout the report.
-        result["filename"] = filename
-
-        code_review = result.get("code_review")
-
-        if isinstance(code_review, dict):
-            code_review["filename"] = filename
-
-            pr_summary = code_review.get("pr_summary")
-
-            if isinstance(pr_summary, dict):
-                pr_summary["filename"] = filename
-
-                executive_overview = pr_summary.get(
-                    "executive_overview"
+                st.error(
+                    "The backend did not report a successful review."
                 )
 
-                if isinstance(executive_overview, dict):
-                    executive_overview["filename"] = filename
+                st.json(payload)
+                return
 
-        st.session_state.review_result = result
-        st.session_state.review_time = datetime.now().strftime(
-            "%d %b %Y, %I:%M %p"
-        )
+            st.session_state.pdf_report_bytes = None
+            st.session_state.review_result = payload
 
-    except requests.Timeout:
-        st.error("The analysis took too long. Please try again.")
+            st.session_state.review_time = datetime.now().strftime(
+                "%d %b %Y, %I:%M:%S %p"
+            )
 
-    except requests.ConnectionError:
-        st.error("Unable to complete the request. Please try again.")
+            st.session_state.assistant_messages = []
 
-    except requests.RequestException as error:
-        st.error(f"Request failed: {error}")
+            syntax_result = payload.get(
+                "syntax_validation",
+                {},
+            )
+
+            if syntax_result.get("valid") is True:
+
+                st.success(
+                    f"{language.upper()} code analysis completed successfully."
+                )
+
+            elif syntax_result.get("valid") is False:
+
+                st.warning(
+                    "Syntax validation failed. Code analysis was skipped."
+                )
+
+            else:
+
+                st.warning(
+                    "Syntax validation could not be performed. "
+                    "Review the validation message."
+                )
+
+        else:
+
+            st.error(
+                f"Review failed ({response.status_code}): "
+                f"{response.text[:700]}"
+            )
+
+    except requests.RequestException as exc:
+
+        st.error(f"Could not connect to backend: {exc}")
 
     except ValueError:
-        st.error("The server returned an invalid response.")
+
+        st.error("The backend returned an invalid JSON response.")
 
 
-# ==========================================================
-# HEADER
-# ==========================================================
+# ============================================================
+# FINDING DISPLAY
+# ============================================================
 
-st.markdown("""
-<div class="topbar">
-    <div>
-        <div class="logo">🛡 SecureCode <span>AI</span></div>
-        <div class="logo-caption">INTELLIGENT CODE REVIEW & SECURITY</div>
-    </div>
-    <div class="product-tag">PYTHON WORKSPACE</div>
-</div>
-""", unsafe_allow_html=True)
+def render_finding(finding, index):
 
+    severity = severity_of(finding)
 
-# ==========================================================
-# PAGE INTRODUCTION
-# ==========================================================
+    severity_class = {
+        "HIGH": "severity-high",
+        "MEDIUM": "severity-medium",
+        "LOW": "severity-low",
+    }.get(severity, "severity-low")
 
-st.markdown(
-    '<div class="page-title">Code Review</div>',
-    unsafe_allow_html=True
-)
+    title = html.escape(finding_title(finding))
+    message = html.escape(finding_message(finding))
+    recommendation = html.escape(
+        finding_recommendation(finding)
+    )
+    line = html.escape(str(finding_line(finding)))
 
-st.markdown(
-    '<div class="page-description">'
-    'Identify potential vulnerabilities and code quality issues before your code reaches production.'
-    '</div>',
-    unsafe_allow_html=True
-)
-
-
-# ==========================================================
-# CODE EDITOR
-# ==========================================================
-
-st.markdown(
-    '<div class="section-heading">Source code</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="section-caption">'
-    'Upload a Python file or write your code directly in the editor.'
-    '</div>',
-    unsafe_allow_html=True
-)
-
-uploaded_file = st.file_uploader(
-    "Upload Python file",
-    type=["py"],
-    key="python_upload"
-)
-
-if uploaded_file is not None:
-    if uploaded_file.name != st.session_state.last_uploaded_file:
-        file_bytes = uploaded_file.getvalue()
-
-        if len(file_bytes) > MAX_FILE_SIZE:
-            st.error("File exceeds the 1 MB upload limit.")
-        else:
-            try:
-                st.session_state.source_code = file_bytes.decode("utf-8")
-                st.session_state.filename = uploaded_file.name
-                st.session_state.last_uploaded_file = uploaded_file.name
-                st.session_state.editor_reset += 1
-            except UnicodeDecodeError:
-                st.error("The uploaded file is not valid UTF-8.")
-
-editor_left, editor_right = st.columns([5, 1])
-
-with editor_left:
     st.markdown(
         f"""
-        <div style="display:flex;align-items:center;gap:8px;margin:8px 0 10px;">
-            <span style="color:#e5edf7;font-size:12px;font-weight:700;">
-                {html.escape(st.session_state.filename)}
-            </span>
-            <span style="color:#5797ff;font-size:10px;">PYTHON</span>
+        <div class="finding">
+            <div style="display:flex;justify-content:space-between;gap:10px;">
+                <div class="finding-title">{index}. {title}</div>
+                <span class="{severity_class}">{html.escape(severity)}</span>
+            </div>
+            <div class="finding-detail">
+                <b>Line:</b> {line}<br>{message}
+            </div>
+            <div class="finding-detail">
+                <b>Suggested action:</b> {recommendation}
+            </div>
         </div>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
-with editor_right:
+
+def render_finding_group(title, findings):
+
+    st.markdown(f"### {title} ({len(findings)})")
+
+    if not findings:
+        st.success("No findings in this category.")
+        return
+
+    order = {
+        "HIGH": 0,
+        "MEDIUM": 1,
+        "LOW": 2,
+    }
+
+    sorted_findings = sorted(
+        findings,
+        key=lambda item: order.get(
+            severity_of(item),
+            3,
+        ),
+    )
+
+    for index, finding in enumerate(
+        sorted_findings,
+        start=1,
+    ):
+        render_finding(finding, index)
+
+
+# ============================================================
+# RECOMMENDATIONS AND REMEDIATION
+# ============================================================
+
+def render_remediation_item(item, index):
+
+    if not isinstance(item, dict):
+        st.write(item)
+        return
+
+    title = safe_text(
+        item.get("vulnerability")
+        or item.get("type")
+        or item.get("title"),
+        f"Recommendation {index}",
+    )
+
+    severity = safe_text(
+        item.get("severity", "Not specified")
+    ).upper()
+
+    line = item.get("line", "?")
+
+    status = safe_text(
+        item.get("fix_status", "manual_review_required")
+    )
+
+    explanation = safe_text(item.get("explanation"))
+
+    recommendation = safe_text(
+        item.get("recommendation")
+        or item.get("action")
+        or item.get("suggestion")
+    )
+
+    original_message = safe_text(
+        item.get("original_message")
+    )
+
+    corrected_code = item.get("corrected_code")
+
     st.markdown(
-        '<div style="text-align:right;color:#8998ad;font-size:11px;margin-top:12px;">'
-        'MAX 1 MB'
-        '</div>',
-        unsafe_allow_html=True
+        f"""
+        <div class="recommendation">
+            <div class="recommendation-title">
+                {html.escape(title)}
+            </div>
+            <div class="recommendation-text">
+                <b>Severity:</b> {html.escape(severity)}
+                &nbsp; · &nbsp;
+                <b>Line:</b> {html.escape(str(line))}<br>
+                <b>Status:</b>
+                {html.escape(status.replace('_', ' ').title())}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-editor_value = st_ace(
-    value=st.session_state.source_code,
-    language="python",
-    theme="tomorrow_night",
-    key=f"securecode_editor_{st.session_state.editor_reset}",
-    height=390,
-    font_size=14,
-    tab_size=4,
-    show_gutter=True,
-    show_print_margin=False,
-    wrap=False,
-    auto_update=True
+    if original_message:
+
+        st.markdown("**What was detected**")
+        st.write(original_message)
+
+    if recommendation:
+
+        st.markdown("**What you should do**")
+        st.write(recommendation)
+
+    if explanation:
+
+        st.markdown("**Why this fix matters**")
+        st.write(explanation)
+
+    if corrected_code:
+
+        st.markdown("**Suggested corrected code**")
+
+        st.code(
+            str(corrected_code),
+            language=st.session_state.language,
+        )
+
+    else:
+
+        st.info(
+            "No automatic code template is available for this finding. "
+            "Apply the recommendation manually and review the result."
+        )
+
+
+def render_recommendations(result, all_findings):
+
+    review = get_review_data(result)
+
+    remediation_items = get_list(
+        review,
+        "remediation_results",
+        "remediations",
+    )
+
+    pr_summary = get_pr_summary(result)
+
+    prioritized = []
+
+    if isinstance(pr_summary, dict):
+
+        prioritized = get_list(
+            pr_summary,
+            "prioritized_fix_list",
+        )
+
+    st.markdown("### Fix priority")
+
+    st.caption(
+        "Start with high-severity security issues, "
+        "then address medium and low issues."
+    )
+
+    if prioritized:
+
+        priority_rows = []
+
+        for item in prioritized:
+
+            if isinstance(item, dict):
+
+                priority_rows.append({
+                    "Priority": item.get(
+                        "priority",
+                        len(priority_rows) + 1,
+                    ),
+                    "Issue": safe_text(
+                        item.get("type"),
+                        "Code issue",
+                    ),
+                    "Severity": safe_text(
+                        item.get("severity"),
+                        "Unknown",
+                    ).title(),
+                    "Line": item.get("line", "?"),
+                })
+
+        if priority_rows:
+
+            st.dataframe(
+                pd.DataFrame(priority_rows),
+                hide_index=True,
+                width="stretch",
+            )
+
+        severity_order = {
+            "HIGH": 0,
+            "MEDIUM": 1,
+            "LOW": 2,
+        }
+
+        sorted_priorities = sorted(
+            [
+                item
+                for item in prioritized
+                if isinstance(item, dict)
+            ],
+            key=lambda item: (
+                int(item.get("priority", 999))
+                if str(item.get("priority", "")).isdigit()
+                else severity_order.get(
+                    safe_text(item.get("severity")).upper(),
+                    3,
+                )
+            ),
+        )
+
+        chart_rows = []
+
+        for item in sorted_priorities:
+
+            chart_rows.append({
+                "Fix": safe_text(
+                    item.get("type"),
+                    "Code issue",
+                ),
+                "Priority score": max(
+                    1,
+                    4 - severity_order.get(
+                        safe_text(item.get("severity")).upper(),
+                        3,
+                    ),
+                ),
+            })
+
+        if chart_rows:
+
+            st.markdown("### Recommendation priority graph")
+
+            priority_df = pd.DataFrame(
+                chart_rows
+            ).set_index("Fix")
+
+            st.bar_chart(
+                priority_df,
+                width="stretch",
+            )
+
+            st.caption(
+                "The graph uses a display scale: High = 4, "
+                "Medium = 3, Low = 2. It represents fix urgency, "
+                "not measured risk."
+            )
+
+    else:
+
+        st.info(
+            "The backend did not return a prioritized fix list."
+        )
+
+    counts = count_severities(all_findings)
+
+    st.markdown("### Findings by severity")
+
+    severity_df = pd.DataFrame(
+        {
+            "Number of findings": [
+                counts["HIGH"],
+                counts["MEDIUM"],
+                counts["LOW"],
+            ]
+        },
+        index=["High", "Medium", "Low"],
+    )
+
+    st.bar_chart(
+        severity_df,
+        width="stretch",
+    )
+
+    security, quality = classify_findings(result)
+
+    category_df = pd.DataFrame(
+        {
+            "Number of findings": [
+                len(security),
+                len(quality),
+            ]
+        },
+        index=["Security", "Code quality"],
+    )
+
+    st.markdown("### Findings by category")
+
+    st.bar_chart(
+        category_df,
+        width="stretch",
+    )
+
+    st.markdown("### Recommended fixes")
+
+    if remediation_items:
+
+        for index, item in enumerate(
+            remediation_items,
+            start=1,
+        ):
+            render_remediation_item(item, index)
+
+    else:
+
+        st.info(
+            "No separate remediation results were returned."
+        )
+
+    st.markdown("### Additional recommendations from findings")
+
+    if all_findings:
+
+        for index, finding in enumerate(
+            all_findings,
+            start=1,
+        ):
+
+            st.markdown(
+                f"**{index}. {finding_title(finding)}** — "
+                f"{finding_recommendation(finding)}"
+            )
+
+    else:
+
+        st.success("No findings were returned.")
+
+
+# ============================================================
+# REPORT EXPORT
+# ============================================================
+
+def export_report():
+
+    result = st.session_state.review_result
+
+    if not result:
+        return
+
+    report = {
+        "filename": st.session_state.filename,
+        "language": st.session_state.language,
+        "review_time": st.session_state.review_time,
+        "review_result": result,
+    }
+
+    # Existing JSON export.
+    st.download_button(
+        "⬇ Download review report (JSON)",
+        data=json.dumps(
+            report,
+            indent=4,
+            default=str,
+        ),
+        file_name="securecode_review_report.json",
+        mime="application/json",
+        width="stretch",
+    )
+
+    st.markdown("### PDF report")
+
+    # Generate the PDF only when requested.
+    if st.button(
+        "Generate PDF report",
+        key="generate_pdf_report",
+        width="stretch",
+    ):
+
+        report_payload = {
+            "filename": st.session_state.filename,
+            "language": st.session_state.language,
+            "review_time": st.session_state.review_time,
+            "code_review": result.get("code_review", result),
+        }
+
+        try:
+
+            with st.spinner("Generating your PDF report..."):
+
+                response = requests.post(
+                    f"{API_URL}/api/generate-report",
+                    json=report_payload,
+                    timeout=60,
+                )
+
+            if response.ok and response.content.startswith(b"%PDF"):
+
+                safe_filename = Path(
+                    st.session_state.filename
+                ).stem or "code_review"
+
+                st.session_state.pdf_report_bytes = response.content
+
+                st.session_state.pdf_report_filename = (
+                    f"{safe_filename}_report.pdf"
+                )
+
+                st.success("PDF report generated successfully.")
+
+            else:
+
+                st.session_state.pdf_report_bytes = None
+
+                st.error(
+                    f"PDF generation failed. "
+                    f"Server returned status {response.status_code}."
+                )
+
+        except requests.RequestException:
+
+            st.session_state.pdf_report_bytes = None
+
+            st.error(
+                "Unable to connect to the backend. "
+                "Please check whether the FastAPI server is running."
+            )
+
+    # Keep the generated PDF available across Streamlit reruns.
+    if st.session_state.pdf_report_bytes:
+
+        st.download_button(
+            "⬇ Download review report (PDF)",
+            data=st.session_state.pdf_report_bytes,
+            file_name=st.session_state.pdf_report_filename,
+            mime="application/pdf",
+            key="download_pdf_report",
+            width="stretch",
+        )
+
+
+# ============================================================
+# AI ASSISTANT
+# ============================================================
+
+def ask_assistant(question):
+
+    if not question.strip():
+        return
+
+    findings = get_findings(
+        st.session_state.review_result
+    )
+
+    review = get_review_data(
+        st.session_state.review_result
+    )
+
+    pr_summary = get_pr_summary(
+        st.session_state.review_result
+    )
+
+    history = st.session_state.assistant_messages[-10:]
+
+    st.session_state.assistant_messages.append(
+        {
+            "role": "user",
+            "content": question,
+        }
+    )
+
+    payload = {
+        "question": question,
+        "code": st.session_state.source_code,
+        "filename": st.session_state.filename,
+        "findings": findings,
+        "review_summary": (
+            pr_summary
+            if isinstance(pr_summary, dict)
+            else {}
+        ),
+        "chat_history": history,
+    }
+
+    try:
+
+        with st.spinner("AI assistant is thinking..."):
+
+            response = requests.post(
+                f"{API_URL}/api/assistant/ask",
+                json=payload,
+                timeout=120,
+            )
+
+        if response.status_code == 200:
+
+            data = response.json()
+
+            answer = safe_text(
+                data.get("answer")
+                or data.get("response")
+                or data.get("message"),
+                "The assistant returned an empty response.",
+            )
+
+        else:
+
+            answer = (
+                f"Request failed ({response.status_code}): "
+                f"{response.text[:400]}"
+            )
+
+    except requests.RequestException as exc:
+
+        answer = f"Backend connection error: {exc}"
+
+    st.session_state.assistant_messages.append(
+        {
+            "role": "assistant",
+            "content": answer,
+        }
+    )
+
+
+# ============================================================
+# SIDEBAR
+# ============================================================
+
+with st.sidebar:
+
+    st.markdown(
+        """
+        <div class="brand">
+            <div class="brand-icon">🛡️</div>
+            <div>
+                <div class="brand-name">SecureCode AI</div>
+                <div class="brand-sub">INTELLIGENT CODE WORKSPACE</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<div class="section-label">EXPLORER</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("**⌄ PROJECT FILES**")
+
+    language_icon = (
+        "🐍"
+        if st.session_state.language == "python"
+        else "☕"
+    )
+
+    st.markdown(
+        f"""
+        <div style="padding:10px;background:#17263b;
+        border-left:3px solid #60a5fa;border-radius:5px;
+        font-family:monospace;font-size:12px;color:#e5edf8;">
+        {language_icon} {html.escape(st.session_state.filename)}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<div class="section-label">OPEN FILE</div>',
+        unsafe_allow_html=True,
+    )
+
+    uploaded_file = st.file_uploader(
+        "Upload Python or Java file",
+        type=["py", "java"],
+        help="Maximum file size: 1 MB.",
+        key="source_file_upload",
+    )
+
+    if uploaded_file is not None:
+
+        if uploaded_file.name != st.session_state.last_uploaded_file:
+
+            file_bytes = uploaded_file.getvalue()
+
+            if len(file_bytes) > MAX_FILE_SIZE:
+
+                st.error("File exceeds the 1 MB limit.")
+
+            else:
+
+                try:
+
+                    uploaded_code = file_bytes.decode("utf-8")
+
+                    extension = Path(
+                        uploaded_file.name
+                    ).suffix.lower()
+
+                    if extension == ".py":
+                        selected_language = "python"
+
+                    elif extension == ".java":
+                        selected_language = "java"
+
+                    else:
+                        selected_language = None
+
+                    if selected_language:
+
+                        st.session_state.source_code = uploaded_code
+
+                        st.session_state.filename = uploaded_file.name
+
+                        st.session_state.language = selected_language
+
+                        st.session_state.last_uploaded_file = uploaded_file.name
+
+                        reset_review()
+
+                        st.session_state.editor_reset += 1
+
+                        st.rerun()
+
+                except UnicodeDecodeError:
+
+                    st.error(
+                        "Could not read this file as UTF-8."
+                    )
+
+    st.caption(
+        "Maximum upload size: 1 MB · Python (.py) · Java (.java)"
+    )
+
+    st.markdown(
+        '<div class="section-label">WORKSPACE</div>',
+        unsafe_allow_html=True,
+    )
+
+    if st.button(
+        "＋ New empty file",
+        width="stretch",
+    ):
+
+        st.session_state.source_code = ""
+
+        st.session_state.filename = (
+            "new_file.py"
+            if st.session_state.language == "python"
+            else "Main.java"
+        )
+
+        st.session_state.last_uploaded_file = None
+
+        reset_review()
+
+        st.session_state.editor_reset += 1
+
+        st.rerun()
+
+    if st.button(
+        "Clear review results",
+        width="stretch",
+    ):
+
+        reset_review()
+        st.rerun()
+
+    st.markdown(
+        '<div class="section-label">BACKEND STATUS</div>',
+        unsafe_allow_html=True,
+    )
+
+    if backend_status():
+
+        st.markdown(
+            '<span class="status status-online">'
+            '● BACKEND ONLINE</span>',
+            unsafe_allow_html=True,
+        )
+
+    else:
+
+        st.markdown(
+            '<span class="status status-offline">'
+            '● BACKEND OFFLINE</span>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        """
+        <div class="footer">
+            SecureCode AI<br>
+            Python and Java Code Review Workspace<br>
+            Built with Streamlit and FastAPI
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ============================================================
+# TOP HEADER
+# ============================================================
+
+header_left, header_language, header_button, header_status = st.columns(
+    [4, 1.4, 1.7, 1.2]
 )
 
-if editor_value is not None:
-    st.session_state.source_code = editor_value
+with header_left:
 
+    st.markdown(
+        '<div class="workspace-title">Code Workspace</div>',
+        unsafe_allow_html=True,
+    )
 
-# ==========================================================
-# ACTION BAR
-# ==========================================================
+    st.markdown(
+        '<div class="workspace-subtitle">'
+        'Review code quality, identify security risks and understand how to fix them.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
-action_left, action_right = st.columns([3, 1])
+with header_language:
 
-with action_left:
-    st.caption("Python source files only · Maximum file size: 1 MB")
+    selected_language = st.selectbox(
+        "Language",
+        options=["python", "java"],
+        index=(
+            0
+            if st.session_state.language == "python"
+            else 1
+        ),
+        format_func=lambda value: value.upper(),
+        key="language_selector",
+    )
 
-with action_right:
-    analyze_clicked = st.button(
-        "▶  Analyze Code",
+    if selected_language != st.session_state.language:
+
+        set_language(selected_language)
+        st.rerun()
+
+with header_button:
+
+    if st.button(
+        "▶ Review code",
         type="primary",
-        use_container_width=True
+        width="stretch",
+    ):
+        analyze_code()
+
+with header_status:
+
+    language_label = st.session_state.language.upper()
+
+    st.markdown(
+        f"""
+        <div style="text-align:right;padding-top:8px;">
+            <span class="status status-online">
+                {language_label}
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-if analyze_clicked:
-    analyze_code(
-        st.session_state.source_code,
-        st.session_state.filename
+st.divider()
+
+
+# ============================================================
+# CODE WORKSPACE
+# ============================================================
+
+st.markdown("## Source editor")
+
+language = st.session_state.language
+
+language_icon = (
+    "🐍"
+    if language == "python"
+    else "☕"
+)
+
+st.markdown(
+    f"""
+    <div class="panel" style="padding:10px 13px;">
+        <span style="font-family:monospace;font-size:12px;">
+            {language_icon} {html.escape(st.session_state.filename)}
+        </span>
+        <span style="float:right;color:#9aabc1;font-size:10px;">
+            {language.upper()} SOURCE
+        </span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if st_ace is not None:
+
+    edited_code = st_ace(
+        value=st.session_state.source_code,
+        language=language,
+        theme="tomorrow_night",
+        key=f"code_editor_{st.session_state.editor_reset}",
+        height=480,
+        font_size=14,
+        tab_size=4,
+        show_gutter=True,
+        show_print_margin=False,
+        wrap=False,
+        auto_update=True,
+        min_lines=18,
+        annotations=[],
     )
 
+    if edited_code is not None:
+        st.session_state.source_code = edited_code
 
-# ==========================================================
+else:
+
+    st.session_state.source_code = st.text_area(
+        f"{language.upper()} source code",
+        value=st.session_state.source_code,
+        height=480,
+        key=f"fallback_editor_{st.session_state.editor_reset}",
+    )
+
+st.caption(
+    f"{st.session_state.filename} · "
+    f"{len(st.session_state.source_code.splitlines())} lines · "
+    f"{len(st.session_state.source_code.encode('utf-8'))} bytes"
+)
+
+file_col, review_col = st.columns(2)
+
+with file_col:
+
+    file_mime = (
+        "text/x-python"
+        if language == "python"
+        else "text/x-java-source"
+    )
+
+    st.download_button(
+        f"⬇ Download {language.upper()} file",
+        data=st.session_state.source_code,
+        file_name=st.session_state.filename,
+        mime=file_mime,
+        width="stretch",
+    )
+
+with review_col:
+
+    if st.button(
+        "▶ Analyze source code",
+        type="primary",
+        width="stretch",
+    ):
+        analyze_code()
+
+
+# ============================================================
 # REVIEW RESULTS
-# ==========================================================
+# ============================================================
 
 result = st.session_state.review_result
 
 if result:
-    st.markdown("---")
 
-    st.markdown(
-        '<div class="page-title">Review Results</div>',
-        unsafe_allow_html=True
+    review = get_review_data(result)
+
+    all_findings = get_findings(result)
+
+    security_findings, quality_findings = classify_findings(
+        result
     )
 
-    st.markdown(
-        f'<div class="page-description">'
-        f'{html.escape(str(result.get("filename", "main.py")))}'
-        f' &nbsp; · &nbsp; '
-        f'{html.escape(str(st.session_state.review_time))}'
-        f'</div>',
-        unsafe_allow_html=True
+    counts = count_severities(all_findings)
+
+    score, score_source = find_score(
+        result,
+        all_findings,
     )
 
-    syntax = result.get("syntax_validation", {})
-    review = result.get("code_review", {})
+    decision = get_decision(result)
 
-    if not syntax.get("valid", False):
-        st.error("Unable to analyze this source because it contains a syntax error.")
-        st.write(
-            syntax.get(
+    pr_summary = get_pr_summary(result)
+
+    syntax_result = result.get(
+        "syntax_validation",
+        {},
+    )
+
+    review_language = safe_text(
+        review.get(
+            "language",
+            st.session_state.language,
+        )
+    ).upper()
+
+    st.divider()
+
+    st.markdown("## Review overview")
+
+    st.caption(
+        f"File: {st.session_state.filename} · "
+        f"Language: {review_language} · "
+        f"Reviewed: {st.session_state.review_time or 'Time unavailable'}"
+    )
+
+    if syntax_result.get("valid") is True:
+
+        st.success(
+            syntax_result.get(
                 "message",
-                "Please correct the syntax and try again."
+                "Syntax validation passed.",
             )
         )
 
-    elif review.get("status") == "skipped":
-        st.warning(review.get("message", "Review was skipped."))
+    elif syntax_result.get("valid") is False:
 
-    elif review.get("status") == "not_implemented":
-        st.warning(review.get("message", "Review is not implemented."))
+        st.error(
+            syntax_result.get(
+                "message",
+                "Syntax validation failed.",
+            )
+        )
 
     else:
-        code_findings = review.get(
-            "code_analysis_findings",
-            []
+
+        st.warning(
+            syntax_result.get(
+                "message",
+                "Syntax validation was unavailable.",
+            )
         )
 
-        security_findings = review.get(
-            "security_findings",
-            []
+    if review.get("status") == "skipped":
+
+        st.warning(
+            review.get(
+                "message",
+                "Code analysis was skipped.",
+            )
         )
 
-        all_findings = review.get(
-            "all_findings",
-            []
+    metric_columns = st.columns(4)
+
+    metric_data = [
+        ("CODE HEALTH", f"{score:.0f}/100"),
+        ("TOTAL FINDINGS", str(len(all_findings))),
+        ("SECURITY ISSUES", str(len(security_findings))),
+        ("CODE QUALITY", str(len(quality_findings))),
+    ]
+
+    for column, (label, value) in zip(
+        metric_columns,
+        metric_data,
+    ):
+
+        with column:
+
+            st.markdown(
+                f"""
+                <div class="metric">
+                    <div class="metric-label">
+                        {html.escape(label)}
+                    </div>
+                    <div class="metric-value">
+                        {html.escape(value)}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    if score_source == "calculated":
+
+        st.caption(
+            "Health score is calculated in the frontend using the "
+            "project's existing rule: High −15, Medium −7, Low −3 "
+            "from 100. The backend does not currently provide a "
+            "health score."
         )
 
-        if not isinstance(code_findings, list):
-            code_findings = []
+    else:
 
-        if not isinstance(security_findings, list):
-            security_findings = []
-
-        if not isinstance(all_findings, list):
-            all_findings = []
-
-        if not all_findings:
-            all_findings = code_findings + security_findings
-
-        counts = calculate_severity(all_findings)
-
-        # Project-defined code health indicator (0-100).
-        # This is a prioritization aid, not a standardized security score.
-        health_score = max(
-            0,
-            100
-            - (counts["High"] * 15)
-            - (counts["Medium"] * 7)
-            - (counts["Low"] * 3)
+        st.caption(
+            "Health score was returned by the backend."
         )
 
-        # Calculate category totals from the separate backend result lists.
-        security_count = len(security_findings)
-        quality_count = len(code_findings)
-        total_count = len(all_findings)
+    score_col, decision_col = st.columns([1, 2])
 
-        st.success("Review completed successfully.")
+    with score_col:
 
-        # ----------------------------------------------
-        # CODE HEALTH SCORE
-        # ----------------------------------------------
+        st.markdown("**Code health**")
 
-        st.markdown("### Overall Code Health")
+        st.progress(score / 100)
 
-        health_col1, health_col2 = st.columns([1, 3])
+        st.markdown(f"### {score:.0f} / 100")
 
-        with health_col1:
-            metric_card(
-                "CODE HEALTH SCORE",
-                f"{health_score}/100",
-                "Project-defined severity-weighted indicator",
-                "#52d6a0" if health_score >= 85
-                else "#f2bd5b" if health_score >= 60
-                else "#ff6878"
+    with decision_col:
+
+        st.markdown("**Pull request decision**")
+
+        if "CHANGES REQUIRED" in decision.upper():
+
+            st.error(decision)
+
+        elif "REVIEW REQUIRED" in decision.upper():
+
+            st.warning(decision)
+
+        elif "APPROVED" in decision.upper():
+
+            st.success(decision)
+
+        else:
+
+            st.info(decision)
+
+        if isinstance(pr_summary, dict):
+
+            summary_text = pr_summary.get("summary")
+
+            if summary_text:
+                st.write(summary_text)
+
+    st.markdown("### Findings at a glance")
+
+    severity_columns = st.columns(3)
+
+    for column, label, value in zip(
+        severity_columns,
+        ["High", "Medium", "Low"],
+        [
+            counts["HIGH"],
+            counts["MEDIUM"],
+            counts["LOW"],
+        ],
+    ):
+
+        with column:
+
+            st.metric(
+                f"{label} severity",
+                value,
             )
 
-        with health_col2:
-            st.progress(health_score / 100)
+    st.divider()
 
-            if health_score >= 85:
-                st.success("Good code health")
-            elif health_score >= 60:
-                st.warning("Code needs improvement")
-            else:
-                st.error("Critical improvements required")
+    (
+        overview_tab,
+        quality_tab,
+        security_tab,
+        recommendations_tab,
+        pr_tab,
+    ) = st.tabs([
+        "Overview",
+        "Code analysis",
+        "Security",
+        "Recommendations & remediation",
+        "PR summary",
+    ])
 
-        # ----------------------------------------------
-        # CATEGORY METRICS
-        # ----------------------------------------------
+    # --------------------------------------------------------
+    # OVERVIEW
+    # --------------------------------------------------------
 
-        st.markdown("### Issue Overview")
+    with overview_tab:
 
-        c1, c2, c3 = st.columns(3)
+        st.markdown("### Review snapshot")
 
-        with c1:
-            metric_card(
-                "TOTAL ISSUES",
-                total_count,
-                "All reported findings"
+        st.write(
+            f"This review checks the submitted {review_language} "
+            "source for maintainability issues and potential "
+            "security vulnerabilities."
+        )
+
+        overview_rows = [
+            {
+                "Metric": "Total findings",
+                "Value": len(all_findings),
+            },
+            {
+                "Metric": "Security findings",
+                "Value": len(security_findings),
+            },
+            {
+                "Metric": "Code quality findings",
+                "Value": len(quality_findings),
+            },
+            {
+                "Metric": "High severity",
+                "Value": counts["HIGH"],
+            },
+            {
+                "Metric": "Medium severity",
+                "Value": counts["MEDIUM"],
+            },
+            {
+                "Metric": "Low severity",
+                "Value": counts["LOW"],
+            },
+            {
+                "Metric": "PR decision",
+                "Value": decision,
+            },
+        ]
+
+        st.dataframe(
+            pd.DataFrame(overview_rows),
+            hide_index=True,
+            width="stretch",
+        )
+
+    # --------------------------------------------------------
+    # CODE ANALYSIS
+    # --------------------------------------------------------
+
+    with quality_tab:
+
+        st.markdown("### Code quality analysis")
+
+        st.caption(
+            "Readability, maintainability, resource handling "
+            "and coding practices."
+        )
+
+        render_finding_group(
+            "Code quality findings",
+            quality_findings,
+        )
+
+    # --------------------------------------------------------
+    # SECURITY
+    # --------------------------------------------------------
+
+    with security_tab:
+
+        st.markdown("### Security vulnerability analysis")
+
+        st.caption(
+            "Potential weaknesses that could expose data, "
+            "accounts or systems."
+        )
+
+        render_finding_group(
+            "Security vulnerabilities",
+            security_findings,
+        )
+
+    # --------------------------------------------------------
+    # RECOMMENDATIONS
+    # --------------------------------------------------------
+
+    with recommendations_tab:
+
+        st.markdown("### Recommendations and remediation")
+
+        st.caption(
+            "Use the priority list to decide what to fix first. "
+            "Review suggested code before applying it."
+        )
+
+        render_recommendations(
+            result,
+            all_findings,
+        )
+
+    # --------------------------------------------------------
+    # PR SUMMARY
+    # --------------------------------------------------------
+
+    with pr_tab:
+
+        st.markdown("### Pull request summary")
+
+        st.markdown("**Decision**")
+
+        if "CHANGES REQUIRED" in decision.upper():
+
+            st.error(decision)
+
+        elif "REVIEW REQUIRED" in decision.upper():
+
+            st.warning(decision)
+
+        elif "APPROVED" in decision.upper():
+
+            st.success(decision)
+
+        else:
+
+            st.info(decision)
+
+        if isinstance(pr_summary, dict):
+
+            if pr_summary.get("summary"):
+
+                st.markdown("**Executive summary**")
+
+                st.write(pr_summary["summary"])
+
+            executive = pr_summary.get(
+                "executive_overview"
             )
 
-        with c2:
-            metric_card(
-                "SECURITY ISSUES",
-                security_count,
-                "Potential security vulnerabilities",
-                "#ff6878"
+            if isinstance(executive, dict):
+
+                st.markdown("**Executive overview**")
+
+                st.json(executive)
+
+            roadmap = pr_summary.get(
+                "remediation_roadmap"
             )
 
-        with c3:
-            metric_card(
-                "CODE QUALITY",
-                quality_count,
-                "Code quality and maintainability",
-                "#5797ff"
-            )
+            if isinstance(roadmap, dict):
 
-        st.markdown("<br>", unsafe_allow_html=True)
+                st.markdown("**Remediation roadmap**")
 
-        # ----------------------------------------------
-        # SEVERITY METRICS
-        # ----------------------------------------------
+                for phase_key in (
+                    "phase_1",
+                    "phase_2",
+                    "phase_3",
+                ):
 
-        st.markdown("### Severity Breakdown")
+                    phase = roadmap.get(phase_key)
 
-        c4, c5, c6 = st.columns(3)
+                    if isinstance(phase, dict):
 
-        with c4:
-            metric_card(
-                "HIGH",
-                counts["High"],
-                "High priority",
-                "#ff6878"
-            )
-
-        with c5:
-            metric_card(
-                "MEDIUM",
-                counts["Medium"],
-                "Needs attention",
-                "#f2bd5b"
-            )
-
-        with c6:
-            metric_card(
-                "LOW",
-                counts["Low"],
-                "Improvements",
-                "#52d6a0"
-            )
-
-        st.markdown("<br>", unsafe_allow_html=True)
-
-        # ----------------------------------------------
-        # FINDING CATEGORIES
-        # ----------------------------------------------
-
-        tab_all, tab_security, tab_quality, tab_summary = st.tabs([
-            "All Findings",
-            "Security",
-            "Code Quality",
-            "Review Summary"
-        ])
-
-        with tab_all:
-            st.markdown("### All detected issues")
-
-            if all_findings:
-                severity_filter = st.selectbox(
-                    "Severity",
-                    ["All", "High", "Medium", "Low"],
-                    key="all_severity_filter"
-                )
-
-                filtered = [
-                    item for item in all_findings
-                    if severity_filter == "All"
-                    or severity_of(item) == severity_filter
-                ]
-
-                st.caption(
-                    f"Showing {len(filtered)} of {len(all_findings)} findings."
-                )
-
-                render_findings(filtered)
-            else:
-                st.success("No issues were reported.")
-
-        with tab_security:
-            st.markdown("### Security findings")
-            st.caption(
-                "Potential vulnerabilities identified in the submitted source."
-            )
-            render_findings(security_findings)
-
-        with tab_quality:
-            st.markdown("### Code quality findings")
-            st.caption(
-                "Code quality and maintainability issues identified in the source."
-            )
-            render_findings(code_findings)
-
-        with tab_summary:
-            st.markdown("### Review summary")
-
-            pr_summary = review.get("pr_summary", {})
-
-            if isinstance(pr_summary, dict):
-                st.markdown("**Review decision**")
-
-                st.write(
-                    pr_summary.get(
-                        "overall_status",
-                        review.get("status", "completed")
-                    )
-                )
-
-                st.markdown("**Summary**")
-
-                st.write(
-                    pr_summary.get(
-                        "summary",
-                        "Review completed. Please inspect the findings."
-                    )
-                )
-
-                if pr_summary.get("severity_summary"):
-                    st.markdown("**Severity summary**")
-                    st.json(pr_summary["severity_summary"])
-
-                # Prioritized PR fix list from PRSummaryAgent
-                st.markdown("---")
-                st.markdown("### Prioritized fix list")
-
-                prioritized_fixes = pr_summary.get(
-                    "prioritized_fix_list",
-                    []
-                )
-
-                if prioritized_fixes:
-                    for fix in prioritized_fixes:
-                        if not isinstance(fix, dict):
-                            continue
-
-                        priority = fix.get("priority", "-")
-                        severity = str(
-                            fix.get("severity", "Low")
-                        ).upper()
-                        issue_type = fix.get("type", "Finding")
-                        line = fix.get("line", "Not specified")
-                        action = fix.get(
-                            "action",
-                            "Review this finding and apply an appropriate fix."
+                        st.markdown(
+                            f"**{phase.get('title', phase_key)}**"
                         )
 
-                        with st.expander(
-                            f"#{priority} · {severity} · {issue_type}"
-                        ):
-                            st.caption(f"Line: {line}")
-                            st.write(action)
-
-                            if fix.get("message"):
-                                st.markdown("**Finding details**")
-                                st.write(fix["message"])
-                else:
-                    st.info(
-                        "No prioritized fix list is available. "
-                        "Ensure the backend PR Summary Agent returns "
-                        "'prioritized_fix_list'."
-                    )
-
-            st.markdown("---")
-
-            st.markdown("### Remediation recommendations")
-
-            remediation = review.get(
-                "remediation_results",
-                []
-            )
-
-            if remediation:
-                for index, item in enumerate(remediation, start=1):
-                    if not isinstance(item, dict):
-                        continue
-
-                    finding_name = (
-                        item.get("vulnerability")
-                        or item.get("type")
-                        or item.get("finding_type")
-                        or "Finding"
-                    )
-
-                    with st.expander(f"{index}. {finding_name}"):
-                        st.markdown("**Recommendation**")
                         st.write(
-                            item.get(
-                                "recommendation",
-                                "No recommendation available."
-                            )
+                            phase.get("description", "")
                         )
 
-                        if item.get("explanation"):
-                            st.markdown("**Why this matters**")
-                            st.write(item["explanation"])
+                        st.caption(
+                            f"Findings: {phase.get('finding_count', 0)}"
+                        )
 
-                        if item.get("fix_status"):
-                            st.caption(
-                                f"Remediation status: {item['fix_status']}"
-                            )
-
-                        if item.get("corrected_code"):
-                            st.markdown("**Suggested code**")
-                            st.code(
-                                item["corrected_code"],
-                                language="python"
-                            )
-            else:
-                st.info("No remediation recommendations were returned.")
-
-            st.markdown("---")
-
-            st.markdown("### Export report")
-
-            # Create a separate report for downloading.
-            export_result = result.copy()
-
-            # Include the dashboard health score.
-            export_result["code_health_score"] = health_score
-
-            export_result["health_score_description"] = (
-                "Project-defined severity-weighted indicator, "
-                "not a standardized security score."
+            prioritized = get_list(
+                pr_summary,
+                "prioritized_fix_list",
             )
 
-            report = json.dumps(
-                export_result,
-                indent=4,
-                ensure_ascii=False
-            )
+            if prioritized:
 
-            st.download_button(
-                "⬇ Download review report",
-                data=report,
-                file_name="securecode_review_report.json",
-                mime="application/json",
-                use_container_width=True
-            )
+                st.markdown("**Prioritized fix list**")
 
-            with st.expander("View submitted source"):
-                st.code(
-                    st.session_state.source_code,
-                    language="python"
+                priority_display = []
+
+                for item in prioritized:
+
+                    if isinstance(item, dict):
+
+                        priority_display.append({
+                            "Priority": item.get("priority", ""),
+                            "Issue": item.get("type", ""),
+                            "Severity": item.get("severity", ""),
+                            "Line": item.get("line", ""),
+                            "Action": item.get("action", ""),
+                        })
+
+                if priority_display:
+
+                    st.dataframe(
+                        pd.DataFrame(priority_display),
+                        hide_index=True,
+                        width="stretch",
+                    )
+
+            if pr_summary.get("quality_assessment"):
+
+                st.markdown("**Quality assessment**")
+
+                st.write(
+                    pr_summary["quality_assessment"]
                 )
 
-# ==========================================================
-# CONVERSATIONAL CODE ASSISTANT - MILESTONE 3
-# ==========================================================
+        elif isinstance(pr_summary, str):
 
-if "assistant_messages" not in st.session_state:
+            st.write(pr_summary)
+
+        else:
+
+            st.info(
+                "No separate PR summary was returned by the backend."
+            )
+
+        st.markdown("**Review statistics**")
+
+        st.write(
+            f"- Total findings: {len(all_findings)}\n"
+            f"- Security findings: {len(security_findings)}\n"
+            f"- Code quality findings: {len(quality_findings)}\n"
+            f"- High: {counts['HIGH']} · "
+            f"Medium: {counts['MEDIUM']} · "
+            f"Low: {counts['LOW']}"
+        )
+
+    st.divider()
+
+    export_report()
+
+else:
+
+    st.divider()
+
+    st.info(
+        f"No review results yet. Analyze your "
+        f"{st.session_state.language.upper()} source code to see "
+        "the health score, code analysis, security findings, "
+        "recommendations and PR summary."
+    )
+
+
+# ============================================================
+# AI CODE ASSISTANT
+# ============================================================
+
+st.divider()
+
+st.markdown("## AI code assistant")
+
+st.markdown(
+    """
+    <div class="panel">
+        <div style="font-weight:700;font-size:15px;">
+            🤖 Code-aware help
+        </div>
+        <div class="muted" style="margin-top:7px;">
+            Ask questions about your submitted Python or Java code,
+            detected findings, security risks and possible fixes.
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# Conversation display
+
+chat_container = st.container(height=450)
+
+with chat_container:
+
+    if not st.session_state.assistant_messages:
+
+        st.info(
+            "Welcome! Ask me about your Python or Java code, "
+            "security issues or code quality findings."
+        )
+
+    for message in st.session_state.assistant_messages:
+
+        role = message.get("role", "assistant")
+
+        with st.chat_message(
+            "user" if role == "user" else "assistant"
+        ):
+
+            st.markdown(
+                message.get("content", "")
+            )
+
+
+# Question input
+
+with st.form(
+    "assistant_form",
+    clear_on_submit=True,
+):
+
+    question = st.text_input(
+        "Ask your code assistant",
+        placeholder=(
+            "Example: Explain the security vulnerability "
+            "in my submitted code..."
+        ),
+    )
+
+    submitted = st.form_submit_button(
+        "Send message ➤",
+        type="primary",
+        width="stretch",
+    )
+
+if submitted and question.strip():
+
+    ask_assistant(question)
+
+    st.rerun()
+
+
+# ============================================================
+# SUGGESTED QUESTIONS
+# ============================================================
+
+with st.expander(
+    "Suggested questions",
+    expanded=False,
+):
+
+    suggestions = [
+        "What is wrong with my submitted code?",
+        "Explain my security vulnerabilities.",
+        "How do I fix SQL injection?",
+        "Explain my code quality issues.",
+        "Show secure code for my function.",
+        "What did I ask in my previous question?",
+    ]
+
+    for index, suggestion in enumerate(suggestions):
+
+        if st.button(
+            suggestion,
+            key=f"suggestion_{index}",
+            width="stretch",
+        ):
+
+            ask_assistant(suggestion)
+
+            st.rerun()
+
+
+if st.button(
+    "Clear conversation",
+    width="stretch",
+):
+
     st.session_state.assistant_messages = []
 
-st.markdown("---")
-
-st.markdown(
-    '<div class="page-title">Conversational Code Assistant</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    "Ask questions about vulnerabilities, secure coding practices, "
-    "and remediation. Answers are generated using the security knowledge base."
-)
-
-# Clear chat control
-clear_col, info_col = st.columns([1, 4])
-
-with clear_col:
-    if st.button("Clear Chat", use_container_width=True):
-        st.session_state.assistant_messages = []
-        st.rerun()
-
-with info_col:
-    st.caption("Powered by RAG · ChromaDB · Sentence Transformers · Groq")
-
-# Display previous conversation
-for message in st.session_state.assistant_messages:
-
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-# Suggested questions
-with st.expander("Try these security questions"):
-    st.markdown("""
-    - How can I prevent SQL injection?
-    - Why is using eval() dangerous?
-    - How can I securely store passwords?
-    - What is command injection?
-    - Explain secure file handling in Python.
-    """)
-
-# Chat input
-user_question = st.chat_input(
-    "Ask your secure coding question..."
-)
-
-if user_question:
-
-    # Display and store user message
-    st.session_state.assistant_messages.append({
-        "role": "user",
-        "content": user_question
-    })
-
-    with st.chat_message("user"):
-        st.markdown(user_question)
-
-    # Call existing FastAPI RAG endpoint
-    with st.chat_message("assistant"):
-
-        with st.spinner("Searching security knowledge base..."):
-
-            try:
-                response = requests.post(
-                    f"{API_URL}/api/assistant/ask",
-                    json={"question": user_question},
-                    timeout=120
-                )
-
-                response.raise_for_status()
-
-                result = response.json()
-
-                if result.get("status") == "success":
-
-                    answer = result.get(
-                        "answer",
-                        "The assistant returned an empty response."
-                    )
-
-                else:
-                    answer = (
-                        "Unable to generate an answer: "
-                        + str(result.get("message", "Unknown error"))
-                    )
-
-            except requests.Timeout:
-                answer = (
-                    "The request timed out. Please try again."
-                )
-
-            except requests.ConnectionError:
-                answer = (
-                    "Cannot connect to the backend. "
-                    "Please ensure FastAPI is running."
-                )
-
-            except requests.RequestException as error:
-                answer = f"Request failed: {error}"
-
-            except ValueError:
-                answer = (
-                    "The backend returned an invalid response."
-                )
-
-        st.markdown(answer)
-
-    # Store assistant response
-    st.session_state.assistant_messages.append({
-        "role": "assistant",
-        "content": answer
-    })
+    st.rerun()
 
 
-
-# ==========================================================
+# ============================================================
 # FOOTER
-# ==========================================================
+# ============================================================
 
-st.markdown("""
-<div class="footer">
-    SECURECODE AI · CODE REVIEW & SECURITY ANALYSIS
-    <br>
-    Static analysis results should be reviewed and tested before deployment.
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    """
+    <div class="footer">
+        SecureCode AI · Intelligent Code Review and Security Workspace
+    </div>
+    """,
+    unsafe_allow_html=True,
+)

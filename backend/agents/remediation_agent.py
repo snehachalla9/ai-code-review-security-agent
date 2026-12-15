@@ -1,13 +1,13 @@
 
 class RemediationAgent:
     """
-    Remediation Agent for SecureCode AI.
+    Language-aware Remediation Agent for SecureCode AI.
 
     Generates recommendations, explanations, and secure code examples
-    for security vulnerabilities and code quality findings.
+    for Python and Java findings.
 
-    This implementation uses predefined remediation templates.
-    It does not automatically modify the submitted source code.
+    Uses predefined templates. It does not automatically modify
+    the submitted source code.
     """
 
     REMEDIATIONS = {
@@ -31,7 +31,6 @@ if not password:
     )
 '''
         },
-
         "Possible SQL Injection": {
             "recommendation": (
                 "Use parameterized SQL queries instead of string "
@@ -52,7 +51,6 @@ cursor = connection.execute(query, (user_input,))
 results = cursor.fetchall()
 '''
         },
-
         "Unsafe Dynamic Code Execution": {
             "recommendation": (
                 "Avoid eval() and exec() when processing untrusted input. "
@@ -69,7 +67,6 @@ results = cursor.fetchall()
 value = ast.literal_eval(user_input)
 '''
         },
-
         "Bare Except": {
             "recommendation": (
                 "Catch specific exception types instead of catching "
@@ -85,7 +82,6 @@ except ValueError as error:
     print(f"Invalid value: {error}")
 '''
         },
-
         "Unsafe Shell Execution": {
             "recommendation": (
                 "Avoid shell=True when processing untrusted input. "
@@ -108,7 +104,6 @@ subprocess.run(
 )
 '''
         },
-
         "Possible Command Injection": {
             "recommendation": (
                 "Avoid constructing shell commands using untrusted input. "
@@ -131,12 +126,11 @@ subprocess.run(
 )
 '''
         },
-
         "Weak Cryptographic Hash": {
             "recommendation": (
-                "Avoid MD5 and SHA-1 for security-sensitive cryptographic "
-                "uses. Choose an appropriate modern algorithm. "
-                "For passwords, use Argon2id, bcrypt, or scrypt."
+                "Avoid MD5 and SHA-1 for security-sensitive uses. "
+                "Choose an appropriate modern algorithm. For passwords, "
+                "use Argon2id, bcrypt, or scrypt."
             ),
             "explanation": (
                 "MD5 and SHA-1 have known collision weaknesses. "
@@ -151,7 +145,6 @@ digest = hashlib.sha256(data).hexdigest()
 # Do not use SHA-256 alone to store passwords.
 '''
         },
-
         "Insecure Password Hashing": {
             "recommendation": (
                 "Do not use fast general-purpose hashes such as MD5 "
@@ -175,7 +168,6 @@ is_valid = check_password_hash(
 )
 '''
         },
-
         "Possible Cross-Site Scripting (XSS)": {
             "recommendation": (
                 "Escape untrusted content in the correct output context. "
@@ -193,7 +185,6 @@ safe_username = escape(username)
 # Render safe_username as escaped content.
 '''
         },
-
         "Potential CSRF Vulnerability": {
             "recommendation": (
                 "Enable CSRF protection and validate CSRF tokens "
@@ -210,7 +201,6 @@ csrf = CSRFProtect(app)
 # Include and validate CSRF tokens in state-changing forms.
 '''
         },
-
         "Potential Broken Access Control": {
             "recommendation": (
                 "Check authorization for every protected resource. "
@@ -230,7 +220,6 @@ def verify_document_access(current_user, document):
     return True
 '''
         },
-
         "Potential Insecure Authentication": {
             "recommendation": (
                 "Verify passwords using a secure password hashing "
@@ -248,7 +237,6 @@ is_valid = check_password_hash(
 )
 '''
         },
-
         "Syntax Error": {
             "recommendation": (
                 "Correct the reported syntax error before performing "
@@ -257,6 +245,193 @@ is_valid = check_password_hash(
             "explanation": (
                 "Invalid syntax prevents the source from being parsed "
                 "and executed correctly."
+            ),
+            "corrected_code": None
+        }
+    }
+
+    JAVA_REMEDIATIONS = {
+        "Hardcoded Secret": {
+            "recommendation": (
+                "Do not hardcode passwords, API keys, or tokens in Java "
+                "source code. Read them from environment variables or "
+                "a secure secrets manager. Rotate exposed credentials."
+            ),
+            "explanation": (
+                "Hardcoded credentials can be extracted from source "
+                "repositories, compiled classes, and application packages."
+            ),
+            "corrected_code": '''String dbPassword = System.getenv("DB_PASSWORD");
+
+if (dbPassword == null || dbPassword.isBlank()) {
+    throw new IllegalStateException(
+        "DB_PASSWORD environment variable is not configured."
+    );
+}
+'''
+        },
+        "Possible SQL Injection": {
+            "recommendation": (
+                "Use JDBC PreparedStatement with parameter placeholders. "
+                "Never concatenate untrusted input into SQL statements."
+            ),
+            "explanation": (
+                "PreparedStatement separates SQL instructions from "
+                "user-supplied values and helps prevent SQL injection."
+            ),
+            "corrected_code": '''String sql = "SELECT * FROM users WHERE username = ?";
+
+try (PreparedStatement statement =
+         connection.prepareStatement(sql)) {
+
+    statement.setString(1, userInput);
+
+    try (ResultSet results = statement.executeQuery()) {
+        while (results.next()) {
+            System.out.println(results.getString("username"));
+        }
+    }
+}
+'''
+        },
+        "Unsafe Dynamic Code Execution": {
+            "recommendation": (
+                "Avoid executing untrusted expressions or scripts. "
+                "Use explicit parsing and validation instead."
+            ),
+            "explanation": (
+                "Executing untrusted input as code can allow attackers "
+                "to perform operations with the application's privileges."
+            ),
+            "corrected_code": None
+        },
+        "Possible Command Injection": {
+            "recommendation": (
+                "Avoid passing untrusted input to Runtime.exec or "
+                "ProcessBuilder. Prefer application APIs. If a process "
+                "is necessary, validate each argument against an "
+                "allowlist and use a fixed executable."
+            ),
+            "explanation": (
+                "Untrusted process arguments can alter the behavior "
+                "of operating-system commands."
+            ),
+            "corrected_code": '''// Example: use a fixed executable and validated argument.
+String target = validateAllowedTarget(userInput);
+
+ProcessBuilder builder = new ProcessBuilder(
+    "/usr/bin/example-command",
+    "--target",
+    target
+);
+
+Process process = builder.start();
+'''
+        },
+        "Unsafe Shell Execution": {
+            "recommendation": (
+                "Avoid invoking a shell with dynamically constructed "
+                "commands. Use a fixed executable and validated "
+                "ProcessBuilder arguments."
+            ),
+            "explanation": (
+                "Shell interpretation of untrusted strings can allow "
+                "additional commands to execute."
+            ),
+            "corrected_code": None
+        },
+        "Weak Cryptographic Hash": {
+            "recommendation": (
+                "Avoid MD5 and SHA-1 for security-sensitive uses. "
+                "Use an appropriate modern algorithm such as SHA-256 "
+                "for suitable non-password integrity checks."
+            ),
+            "explanation": (
+                "MD5 and SHA-1 have known collision weaknesses. "
+                "Password storage requires a dedicated password hashing "
+                "algorithm rather than a fast digest."
+            ),
+            "corrected_code": '''import java.security.MessageDigest;
+
+MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+byte[] hash = digest.digest(data);
+'''
+        },
+        "Insecure Password Hashing": {
+            "recommendation": (
+                "Use a dedicated password hashing algorithm such as "
+                "Argon2id, bcrypt, or PBKDF2 with appropriate parameters "
+                "and a unique salt."
+            ),
+            "explanation": (
+                "Fast general-purpose hashes are unsuitable for password "
+                "storage because attackers can test guesses rapidly."
+            ),
+            "corrected_code": None
+        },
+        "Insecure Random Number Generator": {
+            "recommendation": (
+                "Use java.security.SecureRandom for security-sensitive "
+                "random values such as tokens and reset codes."
+            ),
+            "explanation": (
+                "java.util.Random is predictable and is not designed "
+                "for security-sensitive values."
+            ),
+            "corrected_code": '''import java.security.SecureRandom;
+
+SecureRandom secureRandom = new SecureRandom();
+
+byte[] tokenBytes = new byte[32];
+secureRandom.nextBytes(tokenBytes);
+'''
+        },
+        "Insecure Deserialization": {
+            "recommendation": (
+                "Avoid deserializing untrusted Java objects. Prefer "
+                "safe data formats. If Java serialization is unavoidable, "
+                "apply a strict ObjectInputFilter allowlist."
+            ),
+            "explanation": (
+                "Deserializing attacker-controlled objects can trigger "
+                "unexpected behavior or dangerous gadget chains."
+            ),
+            "corrected_code": None
+        },
+        "Insecure TLS Validation": {
+            "recommendation": (
+                "Use the default certificate and hostname validation. "
+                "Never trust every certificate or accept every hostname."
+            ),
+            "explanation": (
+                "Disabling TLS validation can expose communications "
+                "to interception and man-in-the-middle attacks."
+            ),
+            "corrected_code": None
+        },
+        "Possible String Comparison Issue": {
+            "recommendation": (
+                "Use String.equals() or Objects.equals() to compare "
+                "Java string values instead of the == operator."
+            ),
+            "explanation": (
+                "The == operator compares object references, not "
+                "the contents of two String objects."
+            ),
+            "corrected_code": '''if ("admin".equals(username)) {
+    // Handle the expected username.
+}
+'''
+        },
+        "Syntax Error": {
+            "recommendation": (
+                "Correct the Java compiler error before performing "
+                "further code analysis."
+            ),
+            "explanation": (
+                "Java source that does not compile cannot be executed "
+                "as intended."
             ),
             "corrected_code": None
         }
@@ -273,20 +448,46 @@ is_valid = check_password_hash(
         "CSRF": "Potential CSRF Vulnerability",
         "Broken Access Control": "Potential Broken Access Control",
         "Insecure Authentication": "Potential Insecure Authentication",
+        "Insecure Random": "Insecure Random Number Generator",
+        "Weak Random Number Generator": "Insecure Random Number Generator",
+        "Insecure Deserialization": "Insecure Deserialization",
+        "Unsafe Deserialization": "Insecure Deserialization",
+        "TLS Validation Disabled": "Insecure TLS Validation",
+        "Insecure TLS Validation": "Insecure TLS Validation",
+        "String Comparison Using ==": "Possible String Comparison Issue",
     }
 
-    def generate_remediation(self, findings):
+    def generate_remediation(self, findings, language="python"):
         """
-        Generate remediation guidance for every valid finding.
+        Generate language-specific remediation for every valid finding.
 
-        Preserves the existing output keys used by the orchestrator
-        and frontend.
+        Args:
+            findings: List of structured findings.
+            language: python or java.
+
+        Preserves the existing output keys used by the frontend.
         """
 
         remediation_results = []
 
         if not isinstance(findings, list):
             return remediation_results
+
+        language = str(language).strip().lower()
+
+        if language == "py":
+            language = "python"
+
+        if language not in ("python", "java"):
+            raise ValueError(
+                f"Unsupported remediation language: {language}"
+            )
+
+        templates = (
+            self.JAVA_REMEDIATIONS
+            if language == "java"
+            else self.REMEDIATIONS
+        )
 
         for finding in findings:
 
@@ -302,7 +503,7 @@ is_valid = check_password_hash(
                 vulnerability
             )
 
-            template = self.REMEDIATIONS.get(canonical_type)
+            template = templates.get(canonical_type)
 
             if template:
 
@@ -325,34 +526,22 @@ is_valid = check_password_hash(
 
                 explanation = (
                     "No dedicated remediation template is available "
-                    "for this finding. Review the source code and "
-                    "apply a context-specific fix."
+                    "for this finding in the selected language. "
+                    "Review the source code and apply a context-specific fix."
                 )
 
                 corrected_code = None
                 fix_status = "manual_review_required"
 
             remediation_results.append({
-
                 "vulnerability": vulnerability,
-
-                "severity": finding.get(
-                    "severity",
-                    "Unknown"
-                ),
-
+                "severity": finding.get("severity", "Unknown"),
                 "line": finding.get("line"),
-
                 "original_message": finding.get("message"),
-
                 "recommendation": recommendation,
-
                 "explanation": explanation,
-
                 "corrected_code": corrected_code,
-
                 "fix_status": fix_status
-
             })
 
         return remediation_results
