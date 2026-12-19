@@ -1,338 +1,354 @@
-# SecureCode AI – Intelligent Code Review & Security Analysis Agent
+# 🛡️ SecureCode AI – Intelligent Code Review & Security Analysis Agent
 
-\<p align="center">
-&#x20; \<strong>Development of Smart Code Inspection Platform with Vulnerability Detection System\</strong>
-\</p>
+### Development of Smart Code Inspection Platform with Vulnerability Detection System
 
-\<p align="center">
-&#x20; An Individual Internship Project developed under \<strong>Infosys Springboard\</strong>
-\</p>
+**An Individual Internship Project | Infosys Springboard**
 
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Python-3.10%2B-blue](https://img.shields.io/badge/Python-3.10%2B-blue)" alt="Python">
-&#x20; \<img src="[https://img.shields.io/badge/Java-Supported-orange](https://img.shields.io/badge/Java-Supported-orange)" alt="Java">
-&#x20; \<img src="[https://img.shields.io/badge/Backend-FastAPI-009688](https://img.shields.io/badge/Backend-FastAPI-009688)" alt="FastAPI">
-&#x20; \<img src="[https://img.shields.io/badge/Frontend-Streamlit-FF4B4B](https://img.shields.io/badge/Frontend-Streamlit-FF4B4B)" alt="Streamlit">
-&#x20; \<img src="[https://img.shields.io/badge/AI-Groq-purple](https://img.shields.io/badge/AI-Groq-purple)" alt="Groq">
-&#x20; \<img src="[https://img.shields.io/badge/RAG-ChromaDB-green](https://img.shields.io/badge/RAG-ChromaDB-green)" alt="RAG">
-&#x20; \<img src="[https://img.shields.io/badge/Tests-31%20Passed-brightgreen](https://img.shields.io/badge/Tests-31%20Passed-brightgreen)" alt="Tests">
-\</p>
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
+![Java](https://img.shields.io/badge/Java-Supported-orange?logo=openjdk&logoColor=white)
+![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Frontend-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Groq](https://img.shields.io/badge/LLM-Groq-purple)
+![RAG](https://img.shields.io/badge/RAG-ChromaDB-green)
+![Tests](https://img.shields.io/badge/Tests-31%20Passed-brightgreen)
 
 ---
 
-## Table of Contents
-
-1. [Project Overview](#1-project-overview)
-2. [Demo Video](#2-demo-video)
-3. [Application Preview](#3-application-preview)
-4. [Problem Statement](#4-problem-statement)
-5. [Project Objectives](#5-project-objectives)
-6. [Key Features](#6-key-features)
-7. [System Architecture](#7-system-architecture)
-8. [Code Review Workflow](#8-code-review-workflow)
-9. [Technology Stack](#9-technology-stack)
-10. [Project Structure](#10-project-structure)
-11. [Installation and Setup](#11-installation-and-setup)
-12. [API Documentation](#12-api-documentation)
-13. [Testing and Validation](#13-testing-and-validation)
-14. [Limitations](#14-limitations)
-15. [Future Enhancements](#15-future-enhancements)
-16. [Project Outcome](#16-project-outcome)
-
----
-
-## 1. Project Overview
-
-**SecureCode AI** is an intelligent code review and security analysis platform designed to help developers identify potential security vulnerabilities and code quality problems in their source code.
-
-The application supports **Python and Java** and provides a unified workspace where developers can write or upload source files, inspect potential issues, understand security risks, and explore recommendations for improving their code.
-
-Instead of relying on a single analysis component, SecureCode AI uses a modular multi-agent architecture. Specialized agents perform code quality analysis and security vulnerability detection, while an orchestrator coordinates their execution and combines their findings into a unified review.
-
-The platform also integrates AI-assisted remediation, a Retrieval-Augmented Generation (RAG) conversational assistant, and PDF report generation.
-
-### What SecureCode AI provides
-
-- Python and Java source code inspection.
-- Automated code quality analysis.
-- Security vulnerability detection.
-- Severity-based issue classification.
-- Concurrent multi-agent code review.
-- Remediation recommendations.
-- AI-assisted code repair.
-- RAG-based secure coding assistance.
-- Conversational code-related guidance.
-- Downloadable PDF code review reports.
-
-## 2. Demo Video
+## 🎥 Project Demonstration
 
 Watch the complete SecureCode AI application demonstration:
 
-\<p align="center">   \<a href="[https://drive.google.com/file/d/19koVJu9XlU01dV_Hz2gQMsZJiXHiiP1E/view?usp=sharing](https://drive.google.com/file/d/19koVJu9XlU01dV_Hz2gQMsZJiXHiiP1E/view?usp=sharing)">     \<strong>▶ Watch SecureCode AI – Project Demonstration\</strong>   \</a> \</p>
+[▶️ Watch SecureCode AI – Project Demo](https://drive.google.com/file/d/19koVJu9XlU01dV_Hz2gQMsZJiXHiiP1E/view?usp=sharing)
 
-The demonstration showcases the application workspace, source code submission, analysis workflow, review results, AI-assisted capabilities, and report generation.
+The demonstration showcases the application workspace, source code submission, analysis workflow, review results, AI-assisted capabilities, and PDF report generation.
 
-## 3. Application Preview
+---
+
+## 📸 Application Preview
 
 ### SecureCode AI – Code Review Workspace
 
-The application provides a dark-themed workspace for Python and Java source code inspection.
+![SecureCode AI Dashboard](docs/images/code.png)
 
+*SecureCode AI dashboard – A unified workspace for Python and Java code inspection, editing, and security analysis.*
 
-
-### Dashboard capabilities
+**Dashboard Capabilities**
 
 - Upload Python or Java source files.
-- Create a new empty source file.
+- Create and edit source code.
 - Select the programming language.
-- Edit source code in the workspace.
-- Submit source code for review.
-- Check backend connection status.
+- Submit code for automated review.
+- View backend connection status.
 - Clear previous review results.
 
-**File upload limit:** 1 MB per file.
+**Maximum file upload size:** 1 MB per file.
 
-## 4. Problem Statement
+---
 
-Code review is an important part of software development. However, identifying security weaknesses and maintainability problems requires careful inspection and technical knowledge.
+## 📑 Table of Contents
 
-Developers may encounter several challenges:
+1. [Project Overview](#-1-project-overview)
+2. [Problem Statement](#-2-problem-statement)
+3. [Project Objectives](#-3-project-objectives)
+4. [Solution Overview](#-4-solution-overview)
+5. [Key Features](#-5-key-features)
+6. [Security Vulnerability Detection](#-6-security-vulnerability-detection)
+7. [Code Quality Analysis](#-7-code-quality-analysis)
+8. [Multi-Agent Architecture](#-8-multi-agent-architecture)
+9. [Code Review Workflow](#-9-code-review-workflow)
+10. [RAG-Based Conversational Assistant](#-10-rag-based-conversational-assistant)
+11. [AI-Assisted Code Repair](#-11-ai-assisted-code-repair)
+12. [PDF Report Generation](#-12-pdf-report-generation)
+13. [Technology Stack](#-13-technology-stack)
+14. [Project Structure](#-14-project-structure)
+15. [Installation and Setup](#-15-installation-and-setup)
+16. [API Documentation](#-16-api-documentation)
+17. [Testing and Validation](#-17-testing-and-validation)
+18. [Limitations](#-18-limitations)
+19. [Future Enhancements](#-19-future-enhancements)
+20. [Project Outcome](#-20-project-outcome)
 
-- Security vulnerabilities can remain hidden in source code.
-- Manually reviewing large code sections can be time-consuming.
-- Different types of code issues require different analysis approaches.
+---
+
+## 🚀 1. Project Overview
+
+**SecureCode AI** is an intelligent code review and security analysis platform developed to help developers identify potential security vulnerabilities, detect code quality issues, and improve the maintainability of their source code.
+
+The platform supports **Python and Java** and provides a unified developer workspace where users can submit source code, inspect potential problems, understand security risks, and explore remediation recommendations.
+
+Traditional code review often requires developers to manually inspect source code for different types of security and maintainability problems. SecureCode AI addresses this challenge by combining automated source-code analysis with specialized analysis agents and AI-assisted capabilities.
+
+The system follows a modular **multi-agent architecture** in which dedicated agents handle different code inspection responsibilities. An orchestrator coordinates the analysis agents, combines their findings, and passes the results to subsequent review components.
+
+The application also integrates Retrieval-Augmented Generation (RAG) for secure coding assistance, AI-assisted code repair, and structured PDF report generation.
+
+### What the Platform Provides
+
+- Multi-language source code inspection.
+- Automated security vulnerability detection.
+- Code quality and maintainability analysis.
+- Severity-based issue classification.
+- Concurrent multi-agent code review.
+- Consolidated review summaries.
+- Remediation recommendations.
+- AI-assisted code repair.
+- RAG-based conversational secure coding assistance.
+- Downloadable PDF reports.
+
+---
+
+## 🎯 2. Problem Statement
+
+Software applications can contain security vulnerabilities and code quality problems that are difficult to identify through manual inspection alone.
+
+Developers may face several challenges:
+
+- Hardcoded credentials and insecure coding patterns can remain unnoticed.
+- SQL injection and command injection risks may be introduced during development.
+- Poor code structure can make applications difficult to maintain.
+- Reviewing source code manually can be time-consuming.
+- Different security and quality problems require different analysis techniques.
 - Understanding the impact and severity of a finding can be difficult.
 - Developers need practical recommendations to correct identified problems.
-- Review findings may be scattered across different tools and reports.
+- Review results need to be organized in a form that developers can understand and share.
 
 ### Proposed Solution
 
-SecureCode AI addresses these challenges through a centralized code inspection platform.
+SecureCode AI provides a centralized code inspection workspace that combines static and heuristic source-code analysis, specialized analysis agents, and generative AI capabilities.
 
-It combines static and heuristic source-code checks with specialized analysis agents and AI-assisted capabilities.
+It helps developers:
 
-The platform helps developers understand potential problems, prioritize findings, and improve code quality through actionable recommendations.
+1. Submit Python or Java source code.
+2. Identify potential security and code quality problems.
+3. Understand the severity and impact of findings.
+4. Receive recommendations for improving problematic code.
+5. Explore secure coding information through a conversational assistant.
+6. Generate structured PDF code review reports.
 
-## 5. Project Objectives
+The objective is to make code inspection more organized, understandable, and actionable.
+
+---
+
+## 🎯 3. Project Objectives
 
 - Develop an intelligent source code inspection platform.
 - Support Python and Java source code analysis.
-- Detect potential security vulnerabilities.
+- Detect common security vulnerabilities.
 - Identify code quality and maintainability issues.
-- Classify findings according to severity.
-- Coordinate specialized analysis agents.
-- Provide remediation guidance for detected issues.
-- Integrate a conversational assistant using RAG.
-- Generate structured PDF code review reports.
-- Provide an interactive frontend for code inspection.
+- Classify detected findings by severity.
+- Implement concurrent multi-agent code review.
+- Provide issue-specific remediation recommendations.
+- Integrate an AI-assisted code repair component.
+- Build a RAG-based conversational secure coding assistant.
+- Generate downloadable PDF code review reports.
+- Develop an interactive frontend and backend API.
 
-## 6. Key Features
+---
 
-### 6.1 Multi-Language Code Inspection
+## 💡 4. Solution Overview
 
-SecureCode AI supports Python and Java source files.
+SecureCode AI brings different code inspection capabilities together in a single application.
 
-Users can upload a source file or work with code in the source editor.
+### High-Level Application Flow
 
-**Capabilities include:**
+| Stage | Component | Responsibility |
+|---|---|---|
+| 1 | Streamlit Workspace | Accepts source code from the developer. |
+| 2 | FastAPI Backend | Receives and processes application requests. |
+| 3 | Input Validation | Validates source code and supported language. |
+| 4 | Code Review Orchestrator | Coordinates the analysis workflow. |
+| 5 | Code Analysis Agent | Inspects code quality and maintainability. |
+| 6 | Security Vulnerability Agent | Inspects potentially insecure coding patterns. |
+| 7 | Remediation Agent | Provides recommendations for detected issues. |
+| 8 | PR Summary Agent | Generates a consolidated review summary. |
+| 9 | AI Repair Agent | Supports AI-assisted code correction. |
+| 10 | Report Generator | Generates downloadable PDF reports. |
 
-- Python and Java language selection.
-- Source file upload.
+The conversational assistant uses a separate RAG workflow to retrieve relevant secure coding knowledge and generate responses using the available context.
+
+---
+
+## ✨ 5. Key Features
+
+### 5.1 Multi-Language Code Inspection
+
+SecureCode AI supports source code inspection for:
+
+- Python
+- Java
+
+Users can submit source code through the editor or upload a supported source file.
+
+**Capabilities:**
+
+- Programming language selection.
+- Python and Java file upload.
 - Source code editing.
 - Language-specific inspection.
 - Python syntax validation.
-- Java compilation validation using the Java compiler.
+- Java compilation validation using `javac`.
 - Code quality checks.
-- Line-level issue reporting where available.
+- Security vulnerability checks.
+- Source-level findings and recommendations where available.
 
-The current application supports a maximum file upload size of 1 MB per file.
+### 5.2 Automated Security Analysis
 
-### 6.2 Security Vulnerability Detection
+The Security Vulnerability Agent examines source code for potentially insecure coding patterns.
 
-The Security Vulnerability Agent identifies potentially insecure coding patterns.
+It identifies supported vulnerability categories and provides findings that developers can investigate and address.
 
-The implemented detection areas include:
+### 5.3 Automated Code Quality Analysis
 
-| Vulnerability              | What it checks                                                |
-| -------------------------- | ------------------------------------------------------------- |
-| Hardcoded Secrets          | Passwords, API keys, and credentials embedded in source code. |
-| SQL Injection              | Potentially unsafe dynamic SQL construction.                  |
-| Unsafe Dynamic Execution   | Dangerous usage patterns involving `eval()` and `exec()`.     |
-| Command Injection          | Potentially unsafe command execution patterns.                |
-| Weak Cryptographic Hashing | Insecure hashing algorithms such as MD5 and SHA1.             |
-| Insecure Random Generation | Potentially unsafe random number generation.                  |
-| Unsafe Deserialization     | Potentially unsafe object deserialization patterns.           |
-| Insecure TLS Validation    | Potentially unsafe TLS certificate validation.                |
+The Code Analysis Agent identifies potential maintainability and structural problems.
+
+It helps developers understand areas of code that may require improvement.
+
+### 5.4 Concurrent Multi-Agent Processing
+
+The Orchestrator coordinates the Code Analysis Agent and Security Vulnerability Agent concurrently.
+
+This separates security inspection from code quality inspection and combines their results into a unified review.
+
+### 5.5 Severity-Based Findings
+
+Findings are organized into High, Medium, and Low severity categories to help developers prioritize remediation.
+
+### 5.6 Remediation Guidance
+
+The Remediation Agent provides explanations and recommendations for detected issues, including corrected-code templates where available.
+
+### 5.7 Intelligent Review Summary
+
+The PR Summary Agent consolidates findings and produces an overall review decision.
+
+### 5.8 AI-Assisted Code Repair
+
+The AI Repair Agent supports AI-assisted code correction and helps developers explore possible improvements.
+
+### 5.9 Conversational Secure Coding Assistant
+
+The RAG-based assistant retrieves relevant secure coding information and uses an LLM to generate responses.
+
+### 5.10 PDF Report Generation
+
+The application generates downloadable PDF reports containing organized code review information, findings, severity details, and recommendations.
+
+---
+
+## 🔐 6. Security Vulnerability Detection
+
+The Security Vulnerability Agent identifies potentially insecure coding patterns in supported source code.
+
+### Implemented Detection Areas
+
+| Vulnerability | Description |
+|---|---|
+| Hardcoded Secrets | Identifies passwords, API keys, and credentials embedded in source code. |
+| SQL Injection | Detects potentially unsafe dynamic SQL construction. |
+| Unsafe Dynamic Execution | Identifies potentially dangerous `eval()` and `exec()` usage. |
+| Command Injection | Detects potentially unsafe command execution patterns. |
+| Weak Cryptographic Hashing | Identifies insecure hashing algorithms such as MD5 and SHA1. |
+| Insecure Random Generation | Identifies potentially unsafe random number generation. |
+| Unsafe Deserialization | Detects potentially unsafe object deserialization patterns. |
+| Insecure TLS Validation | Identifies potentially unsafe TLS certificate validation patterns. |
 
 Findings are presented with issue descriptions, severity, and relevant source locations where available.
 
-### 6.3 Code Quality Analysis
+### Example: SQL Injection
 
-The Code Analysis Agent inspects source code for potential maintainability and quality problems.
+**Potentially vulnerable Python code:**
 
-Examples include:
+```python
+import sqlite3
+
+def get_user(username):
+    connection = sqlite3.connect("users.db")
+    cursor = connection.cursor()
+
+    query = "SELECT * FROM users WHERE username = '" + username + "'"
+    cursor.execute(query)
+
+    return cursor.fetchall()
+```
+
+The query is constructed by directly concatenating user-controlled input into an SQL statement. This can introduce SQL injection risks.
+
+**Safer approach:**
+
+```python
+import sqlite3
+
+def get_user(username):
+    with sqlite3.connect("users.db") as connection:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "SELECT * FROM users WHERE username = ?",
+            (username,)
+        )
+
+        return cursor.fetchall()
+```
+
+Parameterized queries separate SQL instructions from user-provided values.
+
+*This is an illustrative secure coding example, not a claim that the application automatically transforms every SQL injection finding into this exact correction.*
+
+---
+
+## 🧹 7. Code Quality Analysis
+
+The Code Analysis Agent inspects source code for potential maintainability and structural problems.
+
+### Python Analysis Examples
 
 - Missing function documentation.
 - Long functions.
 - Excessive function parameters.
 - Unused parameters.
-- Mutable default arguments in Python.
+- Mutable default arguments.
 - High cyclomatic complexity.
 - Deeply nested code.
 - Unreachable code.
 - Potentially unclosed SQLite connections.
-- Empty exception handling in Java.
-- Long Java methods.
 
-These checks help developers identify code that may be difficult to understand, maintain, or extend.
+### Java Analysis Examples
 
-### 6.4 Multi-Agent Code Review Orchestration
+- Long methods.
+- Empty exception handling.
+- Potential maintainability problems.
+- Supported language-specific code quality concerns.
 
-SecureCode AI uses a modular multi-agent architecture.
+### Why Code Quality Analysis Matters
 
-The Orchestrator coordinates two primary analysis agents.
+Security is not the only factor that affects software quality.
 
-**Code Analysis Agent**
+Poorly structured code can become difficult to understand, debug, test, and maintain.
 
-- Examines code quality.
-- Identifies maintainability concerns.
-- Reports potential structural problems.
+By combining quality analysis with security inspection, SecureCode AI provides a broader view of potential source-code problems.
 
-**Security Vulnerability Agent**
+---
 
-- Examines potentially insecure coding patterns.
-- Detects supported vulnerability categories.
-- Reports security-related findings.
+## 🏗️ 8. Multi-Agent Architecture
 
-Both analysis tasks are executed concurrently through the orchestrator. Their findings are combined for subsequent review processing.
+SecureCode AI follows a modular multi-agent architecture in which each agent has a specific responsibility.
 
-### 6.5 Severity Classification
+### Main Agents and Their Responsibilities
 
-Detected findings are organized according to severity.
-
-| Severity | Purpose                                                             |
-| -------- | ------------------------------------------------------------------- |
-| High     | Highlights serious potential problems requiring priority attention. |
-| Medium   | Identifies issues that should be reviewed and addressed.            |
-| Low      | Highlights lower-priority improvements and concerns.                |
-
-Severity classification helps developers prioritize their remediation work.
-
-### 6.6 Remediation Recommendations
-
-The Remediation Agent processes detected findings and provides guidance for addressing them.
-
-**Capabilities include:**
-
-- Issue-specific explanations.
-- Recommended remediation approaches.
-- Corrected-code templates where available.
-- Language-specific guidance.
-- Manual review indicators when an automatic remediation template is unavailable.
-
-The objective is not only to identify problems, but also to help developers understand how to address them.
-
-### 6.7 Intelligent Pull Request Summary
-
-The PR Summary Agent generates a consolidated review summary and organizes the analysis into an overall review decision.
-
-| Review Status    | Meaning                                                    |
-| ---------------- | ---------------------------------------------------------- |
-| APPROVED         | No findings were detected.                                 |
-| REVIEW REQUIRED  | Findings exist, but no high-severity finding was detected. |
-| CHANGES REQUIRED | At least one high-severity finding was detected.           |
-
-The summary can include:
-
-- Total findings.
-- Severity distribution.
-- Security findings.
-- Code quality findings.
-- Overall review decision.
-- Remediation priorities.
-- Individual issue descriptions and recommendations.
-
-### 6.8 AI-Assisted Code Repair
-
-The platform includes an AI Repair Agent to support AI-assisted code repair.
-
-It helps developers work with problematic source code and explore possible improvements.
-
-AI-generated corrections should always be reviewed, tested, and validated before being used in production code.
-
-### 6.9 RAG-Based Conversational Code Assistant
-
-SecureCode AI includes a conversational assistant built using Retrieval-Augmented Generation.
-
-Rather than depending entirely on an LLM's general knowledge, the RAG workflow retrieves relevant information from a secure coding knowledge base and uses it to support response generation.
-
-**RAG components:**
-
-| Component             | Responsibility                                      |
-| --------------------- | --------------------------------------------------- |
-| Document Loader       | Loads secure coding reference documents.            |
-| Sentence Transformers | Converts text into vector embeddings.               |
-| ChromaDB              | Stores and retrieves relevant document chunks.      |
-| Retriever             | Finds relevant knowledge for a user query.          |
-| Groq API              | Generates AI responses using the available context. |
-
-**Assistant capabilities:**
-
-- Answers secure coding questions.
-- Retrieves relevant knowledge-base information.
-- Explains common security vulnerabilities.
-- Provides secure coding guidance.
-- Uses available code review context.
-- Supports conversational follow-up questions.
-
-### 6.10 PDF Code Review Report Generation
-
-SecureCode AI generates downloadable PDF reports using ReportLab.
-
-The reports organize analysis results into a structured document.
-
-Report information can include:
-
-- Project and source file information.
-- Programming language.
-- Review decision.
-- Total detected findings.
-- Code health information.
-- Severity distribution.
-- Security vulnerability details.
-- Code quality findings.
-- Remediation recommendations.
-- Corrected-code examples where available.
-- Prioritized remediation roadmap.
-- Report notes and limitations.
-
-This makes it easier to retain, review, and share code inspection results.
-
-## 7. System Architecture
-
-SecureCode AI follows a modular architecture with separate responsibilities for frontend interaction, backend processing, code analysis, security inspection, remediation, AI assistance, and reporting.
-
-### Main Components
-
-| Component                    | Responsibility                                             |
-| ---------------------------- | ---------------------------------------------------------- |
-| Streamlit Frontend           | Provides the interactive code review workspace.            |
-| FastAPI Backend              | Handles API requests and application processing.           |
-| Code Analysis Agent          | Detects potential code quality issues.                     |
-| Security Vulnerability Agent | Detects potential security vulnerabilities.                |
-| Orchestrator                 | Coordinates analysis agents and combines findings.         |
-| Remediation Agent            | Provides recommendations for detected issues.              |
-| PR Summary Agent             | Generates consolidated review summaries.                   |
-| AI Repair Agent              | Supports AI-assisted code repair.                          |
-| RAG Assistant                | Retrieves secure coding knowledge and generates responses. |
-| PDF Report Generator         | Creates downloadable code review reports.                  |
+| Agent | Responsibility |
+|---|---|
+| Code Analysis Agent | Examines code quality and maintainability. |
+| Security Vulnerability Agent | Identifies potentially insecure coding patterns. |
+| Orchestrator | Coordinates analysis agents and aggregates their findings. |
+| Remediation Agent | Provides issue-specific remediation recommendations. |
+| PR Summary Agent | Generates a consolidated review summary and decision. |
+| AI Repair Agent | Supports AI-assisted source-code repair. |
 
 ### Architecture Diagram
 
 ```mermaid
 flowchart TD
     A[Developer] --> B[Streamlit Frontend]
-
     B --> C[FastAPI Backend]
     C --> D[Input Validation]
     D --> E[Code Review Orchestrator]
@@ -365,83 +381,249 @@ flowchart TD
     U --> B
 ```
 
-The RAG assistant is a separate knowledge-retrieval workflow that can use available code review context.
+### Architecture Explanation
 
-## 8. Code Review Workflow
+**1. Frontend Layer**
+
+The Streamlit frontend provides the developer workspace for source code submission, editing, and review interaction.
+
+**2. Backend Layer**
+
+The FastAPI backend receives application requests, validates inputs, and coordinates the required processing components.
+
+**3. Analysis Layer**
+
+The Orchestrator coordinates the Code Analysis Agent and Security Vulnerability Agent concurrently.
+
+**4. Review Processing Layer**
+
+The findings are aggregated and passed to remediation and summary components.
+
+**5. AI Assistance Layer**
+
+The AI Repair Agent supports AI-assisted corrections. The RAG assistant retrieves relevant secure coding knowledge and generates responses.
+
+**6. Reporting Layer**
+
+The PDF Report Generator organizes review results into a downloadable document.
+
+---
+
+## 🔄 9. Code Review Workflow
 
 The main code review process follows these stages:
 
-1. **Code submission:** The developer uploads a Python or Java file or enters code in the editor.
-2. **Input validation:** The backend validates the submitted source code and supported language.
-3. **Orchestration:** The request is passed to the Orchestrator.
-4. **Parallel analysis:** The Code Analysis Agent and Security Vulnerability Agent inspect the code concurrently.
-5. **Finding aggregation:** The Orchestrator combines the results.
-6. **Remediation:** The Remediation Agent provides recommendations for detected issues.
-7. **Review summary:** The PR Summary Agent generates the consolidated review decision.
-8. **Result presentation:** Findings and review information are presented in the Streamlit workspace.
-9. **Report generation:** The application can generate a downloadable PDF report.
+### Step 1 – Source Code Submission
 
-### Simplified Workflow
+The developer uploads a Python or Java file or enters source code in the workspace editor.
 
-```text
-Developer submits source code
-             |
-             v
-       FastAPI Backend
-             |
-             v
-      Input Validation
-             |
-             v
-        Orchestrator
-             |
-       +-----+-----+
-       |           |
-       v           v
-  Code Quality  Security
-    Analysis    Analysis
-       |           |
-       +-----+-----+
-             |
-             v
-     Combined Findings
-             |
-       +-----+------+
-       |            |
-       v            v
-  Remediation   PR Summary
-       |            |
-       +-----+------+
-             |
-             v
-      Review Results
-             |
-       +-----+------+
-       |            |
-       v            v
-    Dashboard    PDF Report
+### Step 2 – Input Validation
+
+The backend validates the submitted code and supported programming language.
+
+### Step 3 – Orchestration
+
+The validated source code is passed to the Code Review Orchestrator.
+
+### Step 4 – Parallel Analysis
+
+The Orchestrator coordinates two analysis tasks:
+
+- Code quality inspection.
+- Security vulnerability inspection.
+
+### Step 5 – Finding Aggregation
+
+The results from both analysis agents are combined into a unified set of findings.
+
+### Step 6 – Remediation
+
+The Remediation Agent processes the findings and provides recommendations.
+
+### Step 7 – Review Summary
+
+The PR Summary Agent organizes the results and generates the overall review decision.
+
+### Step 8 – Result Presentation
+
+The application presents the review information in the Streamlit workspace.
+
+### Step 9 – Report Generation
+
+The developer can generate a downloadable PDF report containing the review information.
+
+### Review Decision Logic
+
+| Status | Meaning |
+|---|---|
+| APPROVED | No findings were detected. |
+| REVIEW REQUIRED | Findings exist, but no high-severity finding was detected. |
+| CHANGES REQUIRED | At least one high-severity finding was detected. |
+
+These statuses represent the project's implemented review decision rules.
+
+---
+
+## 🤖 10. RAG-Based Conversational Assistant
+
+SecureCode AI integrates a conversational assistant using **Retrieval-Augmented Generation (RAG)**.
+
+RAG combines information retrieval with LLM-based response generation.
+
+Instead of depending entirely on the model's general knowledge, the assistant retrieves relevant information from a secure coding knowledge base and uses it as additional context when generating answers.
+
+### RAG Architecture
+
+```mermaid
+flowchart TD
+    A[Secure Coding Documents] --> B[Document Loader]
+    B --> C[Text Processing and Chunking]
+    C --> D[Sentence Transformer Embeddings]
+    D --> E[ChromaDB Vector Database]
+
+    F[User Question] --> G[Retriever]
+    E --> G
+
+    G --> H[Relevant Context]
+    F --> I[Context and Question]
+    H --> I
+
+    I --> J[Groq LLM]
+    J --> K[Generated Answer]
+    K --> L[Conversational Assistant]
 ```
 
-## 9. Technology Stack
+### RAG Components
 
-| Technology                     | Usage in the Project                            |
-| ------------------------------ | ----------------------------------------------- |
-| Python                         | Backend development and analysis logic.         |
-| Java                           | Supported source code analysis and validation.  |
-| Streamlit                      | Interactive frontend and source code workspace. |
-| FastAPI                        | Backend API development.                        |
-| Uvicorn                        | ASGI application server.                        |
-| Groq                           | LLM integration for AI-assisted functionality.  |
-| Sentence Transformers          | Text embedding generation for RAG.              |
-| ChromaDB                       | Vector storage and similarity-based retrieval.  |
-| Retrieval-Augmented Generation | Context-based conversational assistance.        |
-| ReportLab                      | PDF report generation.                          |
-| Python AST                     | Python source-code structural analysis.         |
-| `javac`                        | Java compilation validation.                    |
-| Pytest                         | Automated testing.                              |
-| Git and GitHub                 | Version control and project hosting.            |
+| Component | Technology | Responsibility |
+|---|---|---|
+| Document Processing | Python | Loads and processes secure coding documents. |
+| Text Embeddings | Sentence Transformers | Converts text into vector representations. |
+| Vector Database | ChromaDB | Stores and retrieves document embeddings. |
+| Retriever | Custom retrieval component | Finds relevant knowledge for a user query. |
+| LLM Integration | Groq API | Generates responses using the available context. |
 
-## 10. Project Structure
+### RAG Workflow
+
+1. Secure coding documents are loaded into the knowledge base.
+2. Documents are divided into smaller text chunks.
+3. Sentence Transformers generates embeddings for the chunks.
+4. Embeddings are stored in ChromaDB.
+5. A user submits a question.
+6. The retriever searches for relevant knowledge.
+7. Retrieved context is provided to the LLM.
+8. The assistant generates a response using the available context.
+
+### Assistant Capabilities
+
+- Answers secure coding questions.
+- Explains common vulnerabilities.
+- Retrieves relevant knowledge-base information.
+- Provides secure coding recommendations.
+- Uses available code review context.
+- Supports conversational follow-up questions.
+
+### Technologies
+
+- Sentence Transformers
+- ChromaDB
+- Groq API
+- Retrieval-Augmented Generation
+
+---
+
+## 🛠️ 11. AI-Assisted Code Repair
+
+SecureCode AI includes an AI Repair Agent to support code correction.
+
+The repair component is intended to help developers explore possible improvements to problematic source code.
+
+### Repair Workflow
+
+1. Source code or a detected issue is provided to the repair component.
+2. Relevant information is processed.
+3. AI-assisted correction is requested.
+4. A suggested correction is returned when available.
+5. The developer can inspect and validate the proposed result.
+
+### Important Consideration
+
+AI-generated code is not guaranteed to be correct or secure.
+
+Developers should review, test, and validate suggested corrections before using them in production applications.
+
+---
+
+## 📄 12. PDF Report Generation
+
+SecureCode AI provides downloadable PDF code review reports using **ReportLab**.
+
+The purpose of report generation is to convert code inspection results into an organized document that developers can retain and review.
+
+### Report Information
+
+Reports can include:
+
+- Project information.
+- Source filename.
+- Programming language.
+- Review decision.
+- Total findings.
+- Code health information.
+- Severity distribution.
+- Security vulnerability details.
+- Code quality findings.
+- Issue descriptions.
+- Remediation recommendations.
+- Corrected-code examples where available.
+- Prioritized remediation roadmap.
+- Report notes and limitations.
+
+### Report Generation Flow
+
+```text
+Code Review Results
+        |
+        v
+Report Data Preparation
+        |
+        v
+PDF Report Generator
+        |
+        v
+ReportLab Document Creation
+        |
+        v
+Downloadable PDF Report
+```
+
+The generated report makes it easier to retain, inspect, and share code review results.
+
+---
+
+## 💻 13. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Backend development and analysis logic. |
+| Java | Supported source-code analysis and validation. |
+| Streamlit | Interactive frontend and developer workspace. |
+| FastAPI | Backend API development. |
+| Uvicorn | ASGI application server. |
+| Groq | LLM integration for AI-assisted functionality. |
+| Sentence Transformers | Text embedding generation. |
+| ChromaDB | Vector storage and similarity-based retrieval. |
+| RAG | Context-based conversational assistance. |
+| ReportLab | PDF report generation. |
+| Python AST | Python source-code structural analysis. |
+| `javac` | Java compilation validation. |
+| Pytest | Automated testing. |
+| Git | Version control. |
+| GitHub | Repository hosting and project management. |
+
+---
+
+## 📂 14. Project Structure
 
 ```text
 ai-code-review-security-agent/
@@ -482,25 +664,29 @@ ai-code-review-security-agent/
 │
 ├── docs/
 │   └── images/
-│       └── securecode-dashboard.png
+│       └── code.png
 │
 ├── requirements.txt
-├── README.md
-└── .gitignore
+├── .gitignore
+└── README.md
 ```
 
-## 11. Installation and Setup
+---
+
+## ⚙️ 15. Installation and Setup
+
+Follow these instructions to run SecureCode AI locally.
 
 ### Prerequisites
 
-Make sure the following are installed:
+Install the following before starting:
 
 - Python 3.10 or later.
 - Java JDK with `javac` available in PATH.
 - Git.
 - A valid Groq API key.
 
-### Step 1: Clone the Repository
+### Step 1 – Clone the Repository
 
 ```bash
 git clone https://github.com/snehachalla9/ai-code-review-security-agent.git
@@ -508,13 +694,13 @@ git clone https://github.com/snehachalla9/ai-code-review-security-agent.git
 cd ai-code-review-security-agent
 ```
 
-### Step 2: Create a Virtual Environment
+### Step 2 – Create a Virtual Environment
 
 ```bash
 python3 -m venv venv
 ```
 
-Activate the virtual environment.
+Activate the environment.
 
 **Linux/macOS:**
 
@@ -528,7 +714,7 @@ source venv/bin/activate
 venv\Scripts\activate
 ```
 
-### Step 3: Install Dependencies
+### Step 3 – Install Dependencies
 
 ```bash
 pip install --upgrade pip
@@ -536,122 +722,147 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### Step 4: Configure Environment Variables
+### Step 4 – Configure Environment Variables
 
 Create a `.env` file in the project root directory.
+
+Add your Groq configuration:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-Replace `your_groq_api_key` with your own API key.
+Replace `your_groq_api_key` with your actual API key.
 
-**Important:** Never commit your `.env` file or expose your API key in a public repository.
+**Security note:** Never upload your `.env` file or expose your API key in a public repository.
 
-### Step 5: Start the FastAPI Backend
+### Step 5 – Start the FastAPI Backend
 
 ```bash
 uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Backend address:
+Backend URL:
 
 ```text
 http://127.0.0.1:8000
 ```
 
-### Step 6: Start the Streamlit Frontend
+### Step 6 – Start the Streamlit Frontend
 
-Open another terminal.
+Open a second terminal.
 
 Navigate to the project directory and activate the virtual environment.
 
 ```bash
-cd ~/Music/Projects/ai-code-review-security-agent
+cd ai-code-review-security-agent
 
 source venv/bin/activate
 ```
 
-Start the frontend:
+Run the frontend:
 
 ```bash
 python -m streamlit run frontend/app.py --server.port 8501
 ```
 
-Open the application:
+Open the application in your browser:
 
 ```text
 http://localhost:8501
 ```
 
-### Step 7: Access API Documentation
+### Step 7 – Open API Documentation
 
-FastAPI provides interactive API documentation.
+FastAPI provides interactive API documentation through Swagger UI.
 
 ```text
 http://127.0.0.1:8000/docs
 ```
 
-Use this page to inspect and test the available API endpoints.
+You can inspect and test the available API endpoints from this interface.
 
-## 12. API Documentation
+---
+
+## 🔌 16. API Documentation
 
 The backend exposes the following application endpoints:
 
-| Method | Endpoint               | Purpose                                           |
-| ------ | ---------------------- | ------------------------------------------------- |
-| GET    | `/health`              | Checks backend health and availability.           |
-| POST   | `/api/submit-code`     | Submits source code for analysis.                 |
-| POST   | `/api/upload-file`     | Uploads a Python or Java source file.             |
-| POST   | `/api/assistant/ask`   | Sends a question to the conversational assistant. |
-| POST   | `/api/fix-code`        | Requests AI-assisted code repair.                 |
-| POST   | `/api/generate-report` | Generates a downloadable PDF report.              |
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Checks backend health and availability. |
+| POST | `/api/submit-code` | Submits source code for analysis. |
+| POST | `/api/upload-file` | Uploads a Python or Java source file. |
+| POST | `/api/assistant/ask` | Sends a question to the conversational assistant. |
+| POST | `/api/fix-code` | Requests AI-assisted code repair. |
+| POST | `/api/generate-report` | Generates a downloadable PDF report. |
 
-**Interactive API documentation:** [Open FastAPI Swagger UI](http://127.0.0.1:8000/docs)
+### Interactive API Testing
 
-## 13. Testing and Validation
+Start the backend and open:
 
-SecureCode AI uses Pytest for automated testing.
+[Open FastAPI Swagger Documentation](http://127.0.0.1:8000/docs)
 
-Run the test suite:
+The Swagger interface allows developers to inspect endpoint definitions and send API requests.
+
+---
+
+## 🧪 17. Testing and Validation
+
+SecureCode AI uses **Pytest** for automated testing.
+
+The test suite covers important application components, including security vulnerability detection, orchestration, API functionality, and assistant functionality.
+
+### Run the Complete Test Suite
 
 ```bash
 python -m pytest -v
 ```
 
-### Test Results
+### Latest Recorded Test Result
 
-The latest recorded test run completed with **31 tests passed**.
+![Tests](https://img.shields.io/badge/Result-31%20Passed-brightgreen)
 
-| Test Module                            |  Tests | Coverage                                   |
-| -------------------------------------- | -----: | ------------------------------------------ |
-| `test_security_vulnerability_agent.py` |      8 | Security vulnerability detection.          |
-| `test_orchestrator.py`                 |      6 | Agent orchestration and review processing. |
-| `test_api.py`                          |     10 | API endpoints and backend functionality.   |
-| `test_assistant.py`                    |      7 | Conversational assistant functionality.    |
-| **Total**                              | **31** | **Automated test suite.**                  |
+**31 tests passed.**
 
-### Individual Test Commands
+| Test Module | Tests | Testing Area |
+|---|---:|---|
+| `test_security_vulnerability_agent.py` | 8 | Security vulnerability detection. |
+| `test_orchestrator.py` | 6 | Agent orchestration and review processing. |
+| `test_api.py` | 10 | API endpoints and backend functionality. |
+| `test_assistant.py` | 7 | Conversational assistant functionality. |
+| **Total** | **31** | **Automated test suite.** |
+
+### Run Individual Test Modules
+
+**Security Agent Tests**
 
 ```bash
-# Run all tests
-python -m pytest -v
-
-# Run security agent tests
 python -m pytest tests/test_security_vulnerability_agent.py -v
+```
 
-# Run orchestrator tests
+**Orchestrator Tests**
+
+```bash
 python -m pytest tests/test_orchestrator.py -v
+```
 
-# Run API tests
+**API Tests**
+
+```bash
 python -m pytest tests/test_api.py -v
+```
 
-# Run assistant tests
+**Assistant Tests**
+
+```bash
 python -m pytest tests/test_assistant.py -v
 ```
 
-## 14. Limitations
+---
+
+## ⚠️ 18. Limitations
 
 SecureCode AI is an internship project and has the following limitations:
 
@@ -661,31 +872,38 @@ SecureCode AI is an internship project and has the following limitations:
 - Java compilation validation requires a compatible JDK.
 - AI-generated code corrections require developer review and testing.
 - Remediation templates may not cover every detected issue.
-- RAG responses depend on the retrieved knowledge and available context.
+- RAG responses depend on retrieved knowledge and available context.
 - The application does not guarantee that reviewed source code is completely secure.
 - The current file upload limit is 1 MB per file.
 
-## 15. Future Enhancements
+The platform is designed to assist developers during code review, not to replace professional security audits or manual code review.
 
-Potential improvements include:
+---
 
-- Improve vulnerability detection accuracy.
-- Expand Java analysis capabilities.
+## 🚀 19. Future Enhancements
+
+Potential improvements for future versions include:
+
+- Improve security vulnerability detection accuracy.
+- Expand Java source-code analysis capabilities.
 - Support additional programming languages.
 - Expand the secure coding knowledge base.
 - Improve context-aware AI code repair.
 - Add more comprehensive security test cases.
 - Integrate GitHub pull request analysis.
 - Introduce CI/CD pipeline integration.
-- Improve analysis and remediation validation.
+- Improve remediation validation.
+- Expand reporting and analysis capabilities.
 
-## 16. Project Outcome
+---
 
-SecureCode AI demonstrates how code inspection, security analysis, multi-agent orchestration, and generative AI can be combined into a single developer workspace.
+## 🏆 20. Project Outcome
+
+SecureCode AI demonstrates how automated code inspection, security analysis, multi-agent orchestration, and generative AI can be combined into a single developer workspace.
 
 The project brings together:
 
-- Python and Java source code inspection.
+- Python and Java source-code inspection.
 - Static and heuristic code analysis.
 - Security vulnerability detection.
 - Concurrent multi-agent processing.
@@ -694,25 +912,38 @@ The project brings together:
 - Vector database integration.
 - FastAPI backend development.
 - Streamlit frontend development.
-- Automated testing.
+- Automated testing with Pytest.
 - PDF report generation.
 
-The main goal is to help developers move beyond simply identifying code problems by providing explanations, prioritization, and recommendations that support more secure and maintainable software development.
+### Key Learning Areas
+
+This project provided practical experience in:
+
+- Designing modular backend applications.
+- Building REST APIs using FastAPI.
+- Developing interactive applications using Streamlit.
+- Implementing code analysis logic.
+- Building multi-agent processing workflows.
+- Integrating LLM-based functionality.
+- Implementing RAG with embeddings and vector databases.
+- Generating structured PDF documents.
+- Writing and executing automated tests.
+- Managing source code using Git and GitHub.
+
+The overall goal is to help developers move beyond simply identifying code problems by providing explanations, prioritization, and recommendations that support more secure and maintainable software development.
 
 ---
 
-\<p align="center">
-&#x20; \<strong>SecureCode AI\</strong>
-\</p>
+<p align="center">
 
-\<p align="center">
-&#x20; Development of Smart Code Inspection Platform with Vulnerability Detection System
-\</p>
+**Developed As**
 
-\<p align="center">
-&#x20; Individual Internship Project · Infosys Springboard
-\</p>
+**Individual Internship Project – Infosys Springboard**
 
-\<p align="center">
-&#x20; Built using Python, Java, FastAPI, Streamlit, Groq, Sentence Transformers, ChromaDB and ReportLab.
-\</p>
+**SecureCode AI – Intelligent Code Review & Security Analysis Agent**
+
+[GitHub Repository](https://github.com/snehachalla9/ai-code-review-security-agent) · [Project Demonstration](https://drive.google.com/file/d/19koVJu9XlU01dV_Hz2gQMsZJiXHiiP1E/view?usp=sharing)
+
+*Built using Python, Java, FastAPI, Streamlit, Groq, Sentence Transformers, ChromaDB and ReportLab.*
+
+</p>
