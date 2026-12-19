@@ -3,6 +3,7 @@ from fastapi import FastAPI, UploadFile, File, HTTPException, Response
 from pydantic import BaseModel, Field
 from pathlib import Path
 from typing import Literal
+from datetime import datetime
 import ast
 import shutil
 import subprocess
@@ -12,7 +13,6 @@ import re
 from backend.agents.orchestrator import CodeReviewOrchestrator
 from backend.agents.ai_repair_agent import AIRepairAgent
 from backend.reports.pdf_report_generator import generate_pdf_report
-from datetime import datetime
 
 
 # ==================================================
@@ -22,7 +22,7 @@ from datetime import datetime
 app = FastAPI(
     title="AI Code Review and Security Analysis Agent",
     description="Backend for submitting and validating Python and Java code",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 MAX_FILE_SIZE = 1024 * 1024
@@ -42,11 +42,7 @@ class CodeSubmission(BaseModel):
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(
-        ...,
-        min_length=1,
-        max_length=6000
-    )
+    content: str = Field(..., min_length=1, max_length=6000)
 
 
 class AssistantQuestion(BaseModel):
@@ -54,45 +50,19 @@ class AssistantQuestion(BaseModel):
         ...,
         min_length=3,
         max_length=50000,
-        description="Question for the AI security and code remediation assistant"
+        description="Question for the AI security and code remediation assistant",
     )
 
-    code: str | None = Field(
-        default=None,
-        max_length=100000
-    )
-
-    filename: str | None = Field(
-        default=None,
-        max_length=255
-    )
-
-    findings: list[dict] = Field(
-        default_factory=list,
-        max_length=100
-    )
-
-    review_summary: dict = Field(
-        default_factory=dict
-    )
-
-    chat_history: list[ChatMessage] = Field(
-        default_factory=list,
-        max_length=12
-    )
+    code: str | None = Field(default=None, max_length=100000)
+    filename: str | None = Field(default=None, max_length=255)
+    findings: list[dict] = Field(default_factory=list, max_length=100)
+    review_summary: dict = Field(default_factory=dict)
+    chat_history: list[ChatMessage] = Field(default_factory=list, max_length=12)
 
 
 class CodeRepairRequest(BaseModel):
-    code: str = Field(
-        ...,
-        min_length=1,
-        max_length=100000
-    )
-
-    findings: list[dict] = Field(
-        default_factory=list
-    )
-
+    code: str = Field(..., min_length=1, max_length=100000)
+    findings: list[dict] = Field(default_factory=list)
     language: str = "python"
 
 
@@ -110,7 +80,7 @@ def validate_language(language: str):
     if language not in ("python", "java"):
         raise HTTPException(
             status_code=400,
-            detail="Only Python and Java are supported."
+            detail="Only Python and Java are supported.",
         )
 
     return language
@@ -127,7 +97,7 @@ def validate_python(code: str):
 
         return {
             "valid": True,
-            "message": "Python syntax is valid."
+            "message": "Python syntax is valid.",
         }
 
     except SyntaxError as error:
@@ -136,7 +106,7 @@ def validate_python(code: str):
             "valid": False,
             "message": error.msg,
             "line": error.lineno,
-            "column": error.offset
+            "column": error.offset,
         }
 
 
@@ -149,19 +119,18 @@ def validate_java(code: str):
     javac_path = shutil.which("javac")
 
     if javac_path is None:
-
         return {
             "valid": None,
             "message": (
                 "Java compiler (javac) is not installed. "
                 "Syntax validation was not performed."
-            )
+            ),
         }
 
     match = re.search(
         r"\bpublic\s+(?:(?:abstract|final|sealed|non-sealed)\s+)*"
         r"(?:class|interface|enum|record)\s+([A-Za-z_$][\w$]*)",
-        code
+        code,
     )
 
     class_name = match.group(1) if match else "Main"
@@ -169,7 +138,7 @@ def validate_java(code: str):
     package_match = re.search(
         r"^\s*package\s+([\w.]+)\s*;",
         code,
-        re.MULTILINE
+        re.MULTILINE,
     )
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -177,55 +146,38 @@ def validate_java(code: str):
         source_dir = Path(temp_dir)
 
         if package_match:
-
             package_path = package_match.group(1).replace(".", "/")
-
             source_dir = Path(temp_dir) / package_path
-
-            source_dir.mkdir(
-                parents=True,
-                exist_ok=True
-            )
+            source_dir.mkdir(parents=True, exist_ok=True)
 
         java_file = source_dir / f"{class_name}.java"
 
-        java_file.write_text(
-            code,
-            encoding="utf-8"
-        )
+        java_file.write_text(code, encoding="utf-8")
 
         try:
-
             result = subprocess.run(
-                [
-                    javac_path,
-                    "-d",
-                    temp_dir,
-                    str(java_file)
-                ],
+                [javac_path, "-d", temp_dir, str(java_file)],
                 capture_output=True,
                 text=True,
                 timeout=10,
-                cwd=temp_dir
+                cwd=temp_dir,
             )
 
             if result.returncode == 0:
-
                 return {
                     "valid": True,
-                    "message": "Java compilation succeeded."
+                    "message": "Java compilation succeeded.",
                 }
 
             return {
                 "valid": False,
-                "message": result.stderr[:2000]
+                "message": result.stderr[:2000],
             }
 
         except subprocess.TimeoutExpired:
-
             return {
                 "valid": False,
-                "message": "Java compilation timed out."
+                "message": "Java compilation timed out.",
             }
 
 
@@ -236,55 +188,42 @@ def validate_java(code: str):
 def analyze_submission(
     code: str,
     language: str,
-    filename: str | None = None
+    filename: str | None = None,
 ):
 
     language = validate_language(language)
 
     if not code.strip():
-
         raise HTTPException(
             status_code=400,
-            detail="Submitted code cannot be empty."
+            detail="Submitted code cannot be empty.",
         )
 
     if len(code.encode("utf-8")) > MAX_FILE_SIZE:
-
         raise HTTPException(
             status_code=413,
-            detail="Source code cannot exceed 1 MB."
+            detail="Source code cannot exceed 1 MB.",
         )
 
-    # Use a safe filename.
-    if filename:
-        filename = Path(filename).name
-    else:
-        filename = (
-            "submitted.py"
-            if language == "python"
-            else "Main.java"
-        )
+    filename = (
+        Path(filename).name
+        if filename
+        else ("submitted.py" if language == "python" else "Main.java")
+    )
 
-    # --------------------------------------------------
-    # STEP 1: SYNTAX VALIDATION
-    # --------------------------------------------------
-
+    # STEP 1: Syntax validation
     if language == "python":
         syntax_result = validate_python(code)
-
     else:
         syntax_result = validate_java(code)
 
-    # --------------------------------------------------
-    # STEP 2: COMPLETE CODE REVIEW
-    # --------------------------------------------------
-
+    # STEP 2: Code review
     if syntax_result["valid"] is True:
 
         code_review = review_orchestrator.review_code(
             code=code,
             filename=filename,
-            language=language
+            language=language,
         )
 
     else:
@@ -301,26 +240,24 @@ def analyze_submission(
             "severity_summary": {
                 "High": 0,
                 "Medium": 0,
-                "Low": 0
+                "Low": 0,
             },
             "code_analysis_findings": [],
             "security_findings": [],
             "all_findings": [],
             "remediation_results": [],
-            "pr_summary": {}
+            "pr_summary": {},
         }
 
-    # --------------------------------------------------
-    # STEP 3: RETURN COMPLETE RESPONSE
-    # --------------------------------------------------
-
+    # STEP 3: Return complete result
     return {
         "status": "success",
         "filename": filename,
         "language": language,
         "code_length": len(code),
+        "source_code": code,
         "syntax_validation": syntax_result,
-        "code_review": code_review
+        "code_review": code_review,
     }
 
 
@@ -333,7 +270,7 @@ def health_check():
 
     return {
         "status": "running",
-        "message": "AI Code Review backend is working."
+        "message": "AI Code Review backend is working.",
     }
 
 
@@ -347,7 +284,7 @@ def submit_code(submission: CodeSubmission):
     return analyze_submission(
         code=submission.code,
         language=submission.language,
-        filename=submission.filename
+        filename=submission.filename,
     )
 
 
@@ -359,50 +296,40 @@ def submit_code(submission: CodeSubmission):
 async def upload_file(file: UploadFile = File(...)):
 
     filename = file.filename or ""
-
     extension = Path(filename).suffix.lower()
 
     supported_extensions = {
         ".py": "python",
-        ".java": "java"
+        ".java": "java",
     }
 
     if extension not in supported_extensions:
-
         raise HTTPException(
             status_code=400,
-            detail="Upload only .py or .java files."
+            detail="Upload only .py or .java files.",
         )
 
     content = await file.read(MAX_FILE_SIZE + 1)
 
     if len(content) > MAX_FILE_SIZE:
-
         raise HTTPException(
             status_code=413,
-            detail="File size cannot exceed 1 MB."
+            detail="File size cannot exceed 1 MB.",
         )
 
     try:
-
         code = content.decode("utf-8")
-
     except UnicodeDecodeError:
-
         raise HTTPException(
             status_code=400,
-            detail="File must contain valid UTF-8 text."
+            detail="File must contain valid UTF-8 text.",
         )
 
-    language = supported_extensions[extension]
-
-    result = analyze_submission(
+    return analyze_submission(
         code=code,
-        language=language,
-        filename=Path(filename).name
+        language=supported_extensions[extension],
+        filename=Path(filename).name,
     )
-
-    return result
 
 
 # ==================================================
@@ -413,7 +340,6 @@ async def upload_file(file: UploadFile = File(...)):
 def ask_security_assistant(request: AssistantQuestion):
 
     try:
-
         from backend.rag.answer_generator import generate_answer
 
         code = request.code or ""
@@ -426,8 +352,6 @@ def ask_security_assistant(request: AssistantQuestion):
 
         findings = request.findings
 
-        review_summary = request.review_summary
-
         chat_history = [
             message.model_dump()
             for message in request.chat_history[-10:]
@@ -438,8 +362,8 @@ def ask_security_assistant(request: AssistantQuestion):
             code=code,
             filename=filename,
             findings=findings,
-            review_summary=review_summary,
-            chat_history=chat_history
+            review_summary=request.review_summary,
+            chat_history=chat_history,
         )
 
         return {
@@ -449,14 +373,15 @@ def ask_security_assistant(request: AssistantQuestion):
             "code_context_used": bool(code.strip()),
             "findings_context_used": bool(findings),
             "chat_history_used": bool(chat_history),
-            "chat_history_messages": len(chat_history)
+            "chat_history_messages": len(chat_history),
         }
 
-    except Exception:
+    except Exception as error:
+        print(f"Assistant error: {error}")
 
         raise HTTPException(
             status_code=500,
-            detail="Assistant failed to generate an answer."
+            detail="Assistant failed to generate an answer.",
         )
 
 
@@ -470,41 +395,34 @@ def fix_code(request: CodeRepairRequest):
     language = validate_language(request.language)
 
     if not request.code.strip():
-
         raise HTTPException(
             status_code=400,
-            detail="Source code cannot be empty."
+            detail="Source code cannot be empty.",
         )
 
     if len(request.code.encode("utf-8")) > MAX_FILE_SIZE:
-
         raise HTTPException(
             status_code=413,
-            detail="Source code cannot exceed 1 MB."
+            detail="Source code cannot exceed 1 MB.",
         )
 
     try:
-
         repair_agent = AIRepairAgent()
 
         corrected_code = repair_agent.repair_code(
             request.code,
             request.findings,
-            language
+            language,
         )
 
         if language == "python":
-
             syntax_result = validate_python(corrected_code)
-
         else:
-
             syntax_result = validate_java(corrected_code)
 
         syntax_valid = syntax_result.get("valid")
 
         if syntax_valid is False:
-
             return {
                 "status": "validation_failed",
                 "language": language,
@@ -517,11 +435,10 @@ def fix_code(request: CodeRepairRequest):
                 "warning": (
                     "Do not use this generated code until "
                     "the syntax errors are corrected."
-                )
+                ),
             }
 
         if syntax_valid is None:
-
             return {
                 "status": "validation_unavailable",
                 "language": language,
@@ -535,7 +452,7 @@ def fix_code(request: CodeRepairRequest):
                 "warning": (
                     "Review and compile the generated code before "
                     "using it."
-                )
+                ),
             }
 
         return {
@@ -551,18 +468,18 @@ def fix_code(request: CodeRepairRequest):
                 "Syntax validation does not guarantee functional "
                 "correctness or complete security. Review and test "
                 "the generated code before using it."
-            )
+            ),
         }
 
     except HTTPException:
-
         raise
 
-    except Exception:
+    except Exception as error:
+        print(f"Code repair error: {error}")
 
         raise HTTPException(
             status_code=500,
-            detail="AI code repair failed."
+            detail="AI code repair failed.",
         )
 
 
@@ -574,42 +491,78 @@ def fix_code(request: CodeRepairRequest):
 def generate_report(report_data: dict):
 
     try:
+        report_data = dict(report_data)
 
-        # Validate and normalize language.
+        # STEP 1: Validate language
         language = validate_language(
             str(report_data.get("language", "python"))
         )
 
         report_data["language"] = language
 
-        # Ensure filename is safe.
+        # STEP 2: Sanitize filename
         filename = Path(
             str(report_data.get("filename") or "code_review")
         ).name
 
         report_data["filename"] = filename
 
-        # Add report generation time if not provided.
-        report_data.setdefault(
-            "review_time",
-            datetime.now().strftime("%d %b %Y, %I:%M %p")
+        # STEP 3: Preserve original submitted source code
+        original_code = (
+            report_data.get("original_code")
+            or report_data.get("source_code")
+            or ""
         )
 
-        # Generate PDF.
+        if not isinstance(original_code, str):
+            raise HTTPException(
+                status_code=400,
+                detail="Original source code must be text.",
+            )
+
+        if len(original_code.encode("utf-8")) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="Source code cannot exceed 1 MB.",
+            )
+
+        report_data["original_code"] = original_code
+
+        # STEP 4: Normalize review data
+        code_review = report_data.get("code_review", {})
+
+        if not isinstance(code_review, dict):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid code review data.",
+            )
+
+        report_data["code_review"] = code_review
+
+        # STEP 5: Review timestamp
+        report_data.setdefault(
+            "review_time",
+            datetime.now().strftime("%d %b %Y, %I:%M %p"),
+        )
+
+        # STEP 6: Generate PDF
         pdf_bytes = generate_pdf_report(report_data)
 
         if not pdf_bytes or not pdf_bytes.startswith(b"%PDF"):
             raise ValueError("PDF generation returned invalid data.")
 
-        # Create a safe download filename.
+        # STEP 7: Safe download filename
         safe_name = re.sub(
             r"[^A-Za-z0-9._-]",
             "_",
-            Path(filename).stem
+            Path(filename).stem,
         )
 
-        report_filename = f"{safe_name or 'code_review'}_report.pdf"
+        report_filename = (
+            f"{safe_name or 'code_review'}_report.pdf"
+        )
 
+        # STEP 8: Return PDF
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
@@ -617,14 +570,16 @@ def generate_report(report_data: dict):
                 "Content-Disposition": (
                     f'attachment; filename="{report_filename}"'
                 )
-            }
+            },
         )
 
     except HTTPException:
         raise
 
-    except Exception:
+    except Exception as error:
+        print(f"PDF generation error: {error}")
+
         raise HTTPException(
             status_code=500,
-            detail="Unable to generate the PDF report."
+            detail="Unable to generate the PDF report.",
         )
