@@ -67,6 +67,7 @@ DEFAULTS = {
     "assistant_messages": [],
     "editor_reset": 0,
     "last_uploaded_file": None,
+    "theme_mode": "dark",
 }
 
 for key, value in DEFAULTS.items():
@@ -246,6 +247,91 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+# Theme-specific overrides. The original dark styling remains the default.
+if st.session_state.theme_mode == "light":
+    st.markdown(
+        """
+        <style>
+        :root {
+            --bg: #f4f7fb;
+            --surface: #ffffff;
+            --surface-2: #edf2f8;
+            --line: rgba(51, 65, 85, .16);
+            --text: #172033;
+            --muted: #64748b;
+            --blue: #2563eb;
+            --cyan: #0891b2;
+        }
+        html, body, [data-testid="stAppViewContainer"] {
+            background: #f4f7fb !important;
+            color: #172033 !important;
+        }
+        [data-testid="stHeader"] {
+            background: rgba(255,255,255,.92) !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+        }
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%) !important;
+            border-right: 1px solid #dbe3ee !important;
+        }
+        [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li, label, small,
+        [data-testid="stCaptionContainer"] {
+            color: #334155;
+        }
+        .brand-name { color: #172033 !important; }
+        .brand-sub, .section-label { color: #64748b !important; }
+        .workspace-title {
+            background: none !important;
+            -webkit-text-fill-color: #1d4ed8 !important;
+            color: #1d4ed8 !important;
+        }
+        .workspace-subtitle { color: #64748b !important; }
+        .panel, .metric, .finding, .recommendation,
+        div[data-testid="stChatMessage"], [data-testid="stMetric"] {
+            background: #ffffff !important;
+            color: #172033 !important;
+            border-color: #dbe3ee !important;
+            box-shadow: 0 5px 18px rgba(15,23,42,.05) !important;
+        }
+        .metric-label, .finding-detail, .recommendation-text,
+        .muted, .footer { color: #64748b !important; }
+        .metric-value, .finding-title, .recommendation-title {
+            color: #172033 !important;
+        }
+        [data-testid="stTabs"] button[role="tab"] { color: #475569 !important; }
+        [data-testid="stTabs"] button[aria-selected="true"] {
+            color: #1d4ed8 !important;
+            background: #eff6ff !important;
+        }
+        [data-testid="stFileUploader"] {
+            background: #ffffff !important;
+            border-color: #93c5fd !important;
+        }
+        [data-testid="stExpander"] {
+            background: #ffffff !important;
+            border-color: #dbe3ee !important;
+        }
+        div.stButton > button, div.stDownloadButton > button,
+        [data-testid="stFormSubmitButton"] button {
+            background: #ffffff;
+            color: #1e293b;
+            border-color: #cbd5e1;
+        }
+        div.stButton > button:hover, div.stDownloadButton > button:hover,
+        [data-testid="stFormSubmitButton"] button:hover {
+            color: #1d4ed8 !important;
+            border-color: #60a5fa !important;
+        }
+        textarea, input, [data-baseweb="select"] > div {
+            background-color: #ffffff !important;
+            color: #172033 !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ============================================================
@@ -714,7 +800,7 @@ def apply_chart_theme(fig, height=330):
         height=height,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"color": "#e8eef8"},
+        font={"color": "#1e293b" if st.session_state.theme_mode == "light" else "#e8eef8"},
         margin=dict(l=15, r=15, t=35, b=15),
         legend_title_text="",
     )
@@ -752,7 +838,7 @@ def render_severity_chart(findings, title="Severity breakdown"):
             "Medium": "#fbbf24",
             "Low": "#34d399",
         },
-        template="plotly_dark",
+        template=("plotly_white" if st.session_state.theme_mode == "light" else "plotly_dark"),
     )
 
     fig.update_traces(
@@ -794,7 +880,7 @@ def render_category_chart(security, quality):
             "Security": "#a78bfa",
             "Code quality": "#38bdf8",
         },
-        template="plotly_dark",
+        template=("plotly_white" if st.session_state.theme_mode == "light" else "plotly_dark"),
     )
 
     fig.update_traces(
@@ -1018,14 +1104,14 @@ def render_recommendations(result, all_findings):
                     "Medium": "#fbbf24",
                     "Low": "#34d399",
                 },
-                template="plotly_dark",
+                template=("plotly_white" if st.session_state.theme_mode == "light" else "plotly_dark"),
             )
 
             priority_fig.update_layout(
                 height=max(300, min(620, 48 * len(priority_df) + 100)),
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                font={"color": "#e8eef8"},
+                font={"color": "#1e293b" if st.session_state.theme_mode == "light" else "#e8eef8"},
                 margin=dict(l=10, r=20, t=25, b=10),
                 xaxis_title="Relative urgency",
                 yaxis_title="",
@@ -1274,6 +1360,19 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    st.markdown("### Appearance")
+    selected_theme = st.radio(
+        "Dashboard theme",
+        options=["dark", "light"],
+        index=0 if st.session_state.theme_mode == "dark" else 1,
+        format_func=lambda value: "🌙 Dark mode" if value == "dark" else "☀️ Light mode",
+        horizontal=True,
+        key="theme_selector",
+    )
+    if selected_theme != st.session_state.theme_mode:
+        st.session_state.theme_mode = selected_theme
+        st.rerun()
+
     st.markdown(
         '<div class="section-label">EXPLORER</div>',
         unsafe_allow_html=True,
@@ -1472,7 +1571,7 @@ if st_ace is not None:
     edited_code = st_ace(
         value=st.session_state.source_code,
         language=language,
-        theme="tomorrow_night",
+        theme=("tomorrow" if st.session_state.theme_mode == "light" else "tomorrow_night"),
         key=f"code_editor_{st.session_state.editor_reset}",
         height=480,
         font_size=14,
@@ -1746,7 +1845,7 @@ if result:
                         "Medium": "#fbbf24",
                         "Low": "#34d399",
                     },
-                    template="plotly_dark",
+                    template=("plotly_white" if st.session_state.theme_mode == "light" else "plotly_dark"),
                 )
 
                 apply_chart_theme(composition_fig, 300)
